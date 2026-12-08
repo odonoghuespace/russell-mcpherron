@@ -1,0 +1,198 @@
+/* Astronomy vectors are in heliocentric ECLIPJ2000, with north along +Z. */
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const ep = window.RM_EPHEMERIS;
+  let renderer;
+  try {
+    if (!window.THREE || !ep) throw Error('Could not load the viewer assets.');
+    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  } catch (err) {
+    $('status').textContent = window.THREE && ep ? 'WebGL is unavailable in this browser.' : err.message;
+    return;
+  }
+  const v = xyz => new THREE.Vector3(...xyz);
+  const z = v([0, 0, 1]);
+  const spin = v(ep.spin).normalize();
+  const solar = v(ep.solar).normalize();
+  const globeBase = new THREE.Quaternion().setFromUnitVectors(z, spin);
+  const orbit = ep.orbit.map(p => v(p).multiplyScalar(60));
+  const last = orbit.length - 1;
+  const stage = $('stage');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x080b10);
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 600);
+  camera.up.copy(z);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.domElement.setAttribute('aria-label', 'Sun–Earth geometry in three dimensions');
+  stage.prepend(renderer.domElement);
+
+  const colors = { spin: 0x5bbcff, mag: 0xff739f, gsm: 0xc1a2ff, imf: 0x73eeb0, sun: 0xffbe55 };
+  const mesh = (geometry, color) => new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color }));
+  function trace(points, color, cyclic = false) {
+    const shape = new THREE.BufferGeometry().setFromPoints(points);
+    const material = new THREE.LineBasicMaterial({ color });
+    return cyclic ? new THREE.LineLoop(shape, material) : new THREE.Line(shape, material);
+  }
+  function rim(radius, color) {
+    return trace(Array.from({ length: 128 }, (_, i) => {
+      const angle = i * Math.PI / 64;
+      return v([radius * Math.cos(angle), radius * Math.sin(angle), 0]);
+    }), color, true);
+  }
+  function axis(length, width, color, both = false) {
+    const group = new THREE.Group();
+    const shaft = mesh(new THREE.CylinderGeometry(width, width, length - width*4, 12), color);
+    const head = mesh(new THREE.ConeGeometry(width*2.8, width*4, 18), color);
+    const half = new THREE.Group();
+    shaft.rotation.x = head.rotation.x = Math.PI/2;
+    shaft.position.z = (length - width*4)/2;
+    head.position.z = length - width*2;
+    half.add(shaft, head);
+    group.add(half);
+    if (both) {
+      const reverse = half.clone();
+      reverse.rotation.x = Math.PI;
+      group.add(reverse);
+    }
+    return group;
+  }
+  function orient(group, direction) {
+    group.quaternion.setFromUnitVectors(z, direction);
+  }
+
+  // This is a face-on view of the day side; preserve the texture's own shading.
+  const globeMaterial = new THREE.MeshBasicMaterial({ color: 0x3d8fcc });
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(.52, 72, 48), globeMaterial);
+  globe.geometry.rotateX(Math.PI/2);
+  const planet = new THREE.Group();
+  const spinAxis = axis(1.48, .017, colors.spin);
+  const magAxis = axis(1.25, .016, colors.mag);
+  const gsmAxis = axis(1.69, .011, colors.gsm);
+  const imfAxis = axis(1.52, .016, colors.imf, true);
+  spinAxis.add(rim(.76, colors.spin));
+  magAxis.add(rim(.93, colors.mag));
+  orient(spinAxis, spin);
+  planet.add(globe, spinAxis, magAxis, gsmAxis, imfAxis);
+  scene.add(planet);
+
+  const overview = new THREE.Group();
+  const sun = mesh(new THREE.SphereGeometry(2.5, 40, 24), colors.sun);
+  const marker = mesh(new THREE.SphereGeometry(1.1, 32, 20), 0x60bafa);
+  const sunAxis = axis(10, .13, colors.sun);
+  sunAxis.add(rim(60, 0x916b38), rim(11, colors.sun));
+  orient(sunAxis, solar);
+  const offset = trace([v([0, 0, 0]), v([0, 0, 0])], colors.sun);
+  offset.frustumCulled = false;
+  overview.add(sun, marker, sunAxis, offset, trace(orbit, 0x66899e));
+  scene.add(overview);
+  const overviewDir = v([0, -142, 225]).normalize();
+
+  let frame = ep.peaks[0], playing = false, isOrbit = false, dirty = true;
+  let playHead = frame, previousTime = performance.now();
+  const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+  function formatted(day) {
+    return day.slice(8) + '-' + months[Number(day.slice(5, 7))-1] + '-' + day.slice(0, 4);
+  }
+  function render() {
+    const width = stage.clientWidth, height = stage.clientHeight, aspect = width/height;
+    renderer.setSize(width, height, false);
+    const pos = orbit[frame];
+    const sunward = pos.clone().normalize().negate();
+    planet.position.copy(pos);
+    globe.quaternion.copy(globeBase).multiply(new THREE.Quaternion().setFromAxisAngle(z, ep.greenwich[frame]));
+    orient(magAxis, v(ep.mag[frame]).normalize());
+    orient(gsmAxis, v(ep.gsm[frame]).normalize());
+    orient(imfAxis, v(ep.gseq_y[frame]).normalize());
+    overview.visible = isOrbit;
+    planet.visible = !isOrbit;
+    $('legend').hidden = isOrbit;
+    $('latitudeRow').hidden = !isOrbit;
+    const tall = aspect < 1.25;
+    const viewHeight = isOrbit ? Math.max(120, 142/aspect) : Math.max(tall ? 5.4 : 4.1, 3.85/aspect);
+    camera.left = -viewHeight*aspect/2;
+    camera.right = -camera.left;
+    camera.top = viewHeight/2;
+    camera.bottom = -camera.top;
+    if (isOrbit) {
+      const ground = pos.clone().addScaledVector(solar, -pos.dot(solar));
+      const coords = offset.geometry.attributes.position;
+      coords.setXYZ(0, pos.x, pos.y, pos.z);
+      coords.setXYZ(1, ground.x, ground.y, ground.z);
+      coords.needsUpdate = true;
+      marker.position.copy(pos);
+      camera.position.copy(overviewDir).multiplyScalar(266);
+      camera.lookAt(0, 0, 0);
+      const latitude = THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(pos.clone().normalize().dot(solar), -1, 1)));
+      $('latitude').textContent = (latitude >= 0 ? '+' : '') + latitude.toFixed(2) + '°';
+    } else {
+      const center = pos.clone().addScaledVector(z, tall ? .1 : 0);
+      camera.position.copy(center).addScaledVector(sunward, 8);
+      camera.lookAt(center);
+    }
+    camera.updateProjectionMatrix();
+    const day = ep.days[frame];
+    const date = formatted(day) + ' UTC';
+    $('date').dateTime = day;
+    $('date').textContent = date;
+    $('angle').textContent = ep.daily_tilt[day].map(value => value.toFixed(1)).join('–') + '°';
+    $('time').value = frame;
+    $('time').setAttribute('aria-valuetext', date);
+    renderer.render(scene, camera);
+  }
+  function togglePlay(value = !playing) {
+    playing = value;
+    const text = value ? 'Pause' : 'Play';
+    $('play').setAttribute('aria-label', text);
+    $('play').title = text;
+    $('play').innerHTML = window.lucide ? '<i data-lucide="' + text.toLowerCase() + '"></i>' : text;
+    window.lucide?.createIcons();
+    previousTime = performance.now();
+  }
+  function seek(value) {
+    togglePlay(false);
+    playHead = frame = Math.max(0, Math.min(last, Number(value)));
+    dirty = true;
+  }
+  function switchView(value) {
+    isOrbit = value;
+    $('close').setAttribute('aria-pressed', String(!value));
+    $('orbit').setAttribute('aria-pressed', String(value));
+    dirty = true;
+  }
+  $('play').addEventListener('click', () => togglePlay());
+  $('time').max = last;
+  $('time').addEventListener('input', event => seek(event.target.value));
+  $('close').addEventListener('click', () => switchView(false));
+  $('orbit').addEventListener('click', () => switchView(true));
+  $('spring').addEventListener('click', () => seek(ep.peaks[0]));
+  $('autumn').addEventListener('click', () => seek(ep.peaks[1]));
+  window.addEventListener('keydown', event => {
+    if (event.code === 'Space' && event.target === document.body) {
+      event.preventDefault();
+      togglePlay();
+    }
+  });
+  new ResizeObserver(() => { dirty = true; }).observe(stage);
+  function update(now) {
+    if (playing) {
+      const elapsed = Math.min((now - previousTime)/1000, .15);
+      playHead = (playHead + elapsed*ep.fps*Number($('speed').value)) % (last + 1);
+      const next = Math.floor(playHead);
+      if (frame !== next) { frame = next; dirty = true; }
+    }
+    previousTime = now;
+    if (dirty) { dirty = false; render(); }
+    requestAnimationFrame(update);
+  }
+  new THREE.TextureLoader().load(window.RM_EARTH, texture => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    globeMaterial.map = texture;
+    globeMaterial.color.set(0xffffff);
+    globeMaterial.needsUpdate = true;
+    dirty = true;
+  });
+  $('status').hidden = true;
+  togglePlay(false);
+  requestAnimationFrame(update);
+})();

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Russell–McPherron Effect</title>
+  <link rel="stylesheet" href="viewer.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script defer src="ephemeris.js"></script>
+  <script defer src="viewer.js"></script>
+</head>
+<body>
+  <header>
+    <div><p class="eyebrow">EARTH / SOLAR WIND</p><h1>Russell–McPherron Effect</h1></div>
+    <div class="views" aria-label="View">
+      <button id="close" aria-pressed="true">Sunward</button>
+      <button id="orbit" aria-pressed="false">Orbit</button>
+    </div>
+  </header>
+  <main>
+    <section id="stage" aria-label="Animated Earth and magnetic geometry">
+      <p id="status" role="status">Loading orbital geometry…</p>
+      <div class="readout">
+        <time id="date"></time>
+        <div class="metric">GSEQ–GSM rotation |γ| <strong id="angle"></strong></div>
+        <div id="latitudeRow" class="metric" hidden>Heliographic latitude <strong id="latitude"></strong></div>
+      </div>
+      <ul class="legend" id="legend">
+        <li class="spin">Earth rotation</li>
+        <li class="mag">Geomagnetic north</li>
+        <li class="gsm">GSM north</li>
+        <li class="imf">[B<sub>Y</sub>]<sub>GSEQ</sub> direction</li>
+      </ul>
+    </section>
+    <div class="controls">
+      <button id="play" class="icon" aria-label="Play" title="Play"><i data-lucide="play"></i></button>
+      <div class="timeline">
+        <input id="time" type="range" min="0" max="3654" value="0" aria-label="Orbital date">
+        <div class="months" aria-hidden="true"><span>Jan</span><span>Apr</span><span>Jul</span><span>Oct</span><span>Jan</span></div>
+      </div>
+      <label class="sr-only" for="speed">Playback speed</label>
+      <select id="speed" title="Playback speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+    </div>
+    <nav class="jumps" aria-label="Peak rotation">
+      <button id="spring">Spring peak</button><button id="autumn">Autumn peak</button>
+    </nav>
+  </main>
+  <footer>
+    <a href="https://doi.org/10.1029/2025JA034732">Lockwood et al.</a>
+    <a href="https://ssd.jpl.nasa.gov/planets/eph_export.html">JPL DE440</a>
+    <a href="https://www.ncei.noaa.gov/products/wandering-geomagnetic-poles">WMM2025</a>
+    <a href="https://svs.gsfc.nasa.gov/2915/">NASA Blue Marble</a>
+  </footer>
+</body>
+</html>
