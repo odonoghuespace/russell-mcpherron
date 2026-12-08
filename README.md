@@ -33,7 +33,7 @@ In Orbit view, drag to rotate around the selected Earth or Sun, and scroll or
 pinch to zoom. The default is Earth, which stays centered as it moves. Reset
 restores the selected object's starting camera angle and zoom.
 
-Orbit colors use the same Cividis scale (90° to 180°) for both planets. Earth
+Orbit colors use the same blue–pale–gold scale (90° to 180°) for both planets. Earth
 uses each UTC day's peak favorable clock angle; Saturn uses the current sampled
 angle. The Least/Most favorable jumps use the same metric. The four northern
 season jumps use crossings and extrema of the Sun's planetocentric declination

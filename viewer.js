@@ -11,11 +11,14 @@
     showError('The orbital data did not load. Try refreshing this page.');
     return;
   }
-  let THREE, OrbitControls;
+  let THREE, OrbitControls, Line2, LineGeometry, LineMaterial;
   try {
-    [THREE, { OrbitControls }] = await Promise.all([
+    [THREE, { OrbitControls }, { Line2 }, { LineGeometry }, { LineMaterial }] = await Promise.all([
       import('./vendor/three.module.js'),
       import('./vendor/OrbitControls.js'),
+      import('./vendor/Line2.js'),
+      import('./vendor/LineGeometry.js'),
+      import('./vendor/LineMaterial.js'),
     ]);
   } catch (error) {
     showError('The local 3D libraries did not load. Try refreshing this page.', error);
@@ -110,9 +113,16 @@
   orient(sunAxis, solar);
   const offset = trace([v([0, 0, 0]), v([0, 0, 0])], colors.sun);
   offset.frustumCulled = false;
-  const orbitPath = trace([], 0xffffff);
-  orbitPath.material.vertexColors = true;
-  overview.add(sun, sunAxis, offset, orbitPath);
+  const wideOrbitGeometry = new LineGeometry();
+  const orbitOutline = new Line2(wideOrbitGeometry, new LineMaterial({
+    color: 0x10141b, linewidth: 5, depthWrite: false,
+  }));
+  const orbitPath = new Line2(wideOrbitGeometry, new LineMaterial({
+    color: 0xffffff, linewidth: 3, vertexColors: true, depthWrite: false,
+  }));
+  orbitOutline.renderOrder = -2;
+  orbitPath.renderOrder = -1;
+  overview.add(sun, sunAxis, offset, orbitOutline, orbitPath);
   scene.add(overview);
   const faintOrbit = trace([], 0x273640);
   // Draw before the opaque globe so the edge-on path never crosses its face.
@@ -120,11 +130,11 @@
   faintOrbit.renderOrder = -1;
   scene.add(faintOrbit);
   const overviewDir = v([0, -142, 225]).normalize();
-  // Samples of the Cividis color map from low to high.
-  const cividis = ['#00224e', '#1a386f', '#46516c', '#666970', '#878578',
-    '#a89d74', '#cbb76a', '#edd15a', '#fee838'];
-  $('scaleColors').style.background = 'linear-gradient(to right, ' + cividis.join(',') + ')';
-  const palette = cividis.map(value => new THREE.Color(value));
+  // Give the modeled 90–126° range more contrast, retaining the 180° reference.
+  const ramp = [[90, '#339bff'], [108, '#e4eced'], [127, '#ffbf38'], [180, '#ff9825']];
+  $('scaleColors').style.background = 'linear-gradient(to right, ' + ramp.map(
+    ([angle, color]) => color + ' ' + ((angle-90)/.9) + '%').join(',') + ')';
+  const palette = ramp.map(([, color]) => new THREE.Color(color));
   const seasons = [
     ['springEquinox', 'N. spring equinox', 'Spring equinox'],
     ['summerSolstice', 'N. summer solstice', 'Summer solstice'],
@@ -136,7 +146,11 @@
     badge.textContent = short;
     badge.className = 'season-marker';
     $('seasonMarkers').append(badge);
-    const event = { id, label, badge, index: 0 };
+    const svg = name => document.createElementNS('http://www.w3.org/2000/svg', name);
+    const leader = svg('line'), dot = svg('circle');
+    dot.setAttribute('r', '3.2');
+    $('seasonLeaders').append(leader, dot);
+    const event = { id, label, badge, leader, dot, index: 0 };
     badge.addEventListener('click', () => seek(event.index));
     $(id).addEventListener('click', () => seek(event.index));
     return event;
@@ -194,7 +208,7 @@
     for (const event of seasons) {
       const date = formatted(ep.days[event.index]);
       event.badge.title = $(event.id).title = event.label + ' · ' + date;
-      event.point = orbit[event.index].clone().multiplyScalar(1.09);
+      event.point = orbit[event.index];
     }
     least = extremum(clock, -1);
     most = extremum(clock, 1);
@@ -202,37 +216,76 @@
       'Geometry only: daily peak favorable clock angle';
     const rgb = new Float32Array(clock.length*3);
     for (const [i, angle] of clock.entries()) {
-      const t = THREE.MathUtils.clamp((angle-90)/90, 0, 1) * (palette.length-1);
-      const j = Math.min(palette.length-2, Math.floor(t));
-      palette[j].clone().lerp(palette[j+1], t-j).toArray(rgb, i*3);
+      const upper = ramp.findIndex(([stop], index) => index > 0 && angle <= stop);
+      const j = upper > 0 ? upper-1 : ramp.length-2;
+      const t = THREE.MathUtils.inverseLerp(ramp[j][0], ramp[j+1][0], angle);
+      palette[j].clone().lerp(palette[j+1], t).toArray(rgb, i*3);
     }
-    orbitPath.geometry.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    wideOrbitGeometry.setColors(rgb);
     $('scaleTitle').textContent = saturn ? 'Favorable clock angle' : 'Daily peak favorable clock angle';
   }
   function placeSeasonBadges(width, height) {
     const reserved = [...stage.querySelectorAll('.readout, .legend, .orbit-tools')]
       .map(node => node.getBoundingClientRect());
     const bounds = stage.getBoundingClientRect();
-    for (const { badge, point } of seasons) {
+    function screen(point) {
       const p = point.clone().project(orbitCamera);
-      const anchorX = (p.x+1)*width/2, y = (1-p.y)*height/2;
-      badge.hidden = !(p.z > -1 && p.z < 1 && anchorX > 0 && anchorX < width && y > 15 && y < height-15);
+      return [(p.x+1)*width/2, (1-p.y)*height/2, p.z];
+    }
+    const [sunX, sunY] = screen(sun.position);
+    const planetPoint = screen(planet.position);
+    const planetEdge = screen(planet.position.clone().addScaledVector(
+      v([1, 0, 0]).applyQuaternion(orbitCamera.quaternion), planet.scale.x*1.64));
+    const planetRadius = Math.abs(planetEdge[0] - planetPoint[0]) + 5;
+    reserved.push({
+      left: bounds.left + planetPoint[0] - planetRadius, right: bounds.left + planetPoint[0] + planetRadius,
+      top: bounds.top + planetPoint[1] - planetRadius, bottom: bounds.top + planetPoint[1] + planetRadius,
+    });
+    const overlaps = (box, other) => box.left < other.right && box.right > other.left &&
+      box.top < other.bottom && box.bottom > other.top;
+    for (const { badge, point, leader, dot } of seasons) {
+      const [anchorX, anchorY, depth] = screen(point);
+      badge.hidden = !(depth > -1 && depth < 1 && anchorX > 0 && anchorX < width &&
+        anchorY > 0 && anchorY < height);
+      leader.style.display = dot.style.display = 'none';
       if (badge.hidden) continue;
-      const margin = badge.offsetWidth/2 + 4;
-      const x = THREE.MathUtils.clamp(anchorX, margin, width-margin);
-      badge.style.left = x + 'px';
-      badge.style.top = y + 'px';
-      const box = badge.getBoundingClientRect();
-      badge.hidden = box.left < bounds.left || box.right > bounds.right ||
-        reserved.some(other => box.left < other.right && box.right > other.left &&
-          box.top < other.bottom && box.bottom > other.top);
-      if (!badge.hidden) reserved.push(box);
+      const halfWidth = badge.offsetWidth/2, halfHeight = badge.offsetHeight/2;
+      const angle = Math.atan2(anchorY-sunY, anchorX-sunX);
+      let placed = false;
+      for (const distance of [50, 75, 105, 140]) {
+        for (const turn of [0, .55, -.55, 1.15, -1.15, 1.8, -1.8]) {
+          const x = THREE.MathUtils.clamp(anchorX+distance*Math.cos(angle+turn),
+            halfWidth+4, width-halfWidth-4);
+          const y = THREE.MathUtils.clamp(anchorY+distance*Math.sin(angle+turn),
+            halfHeight+4, height-halfHeight-4);
+          const box = { left: bounds.left+x-halfWidth, right: bounds.left+x+halfWidth,
+            top: bounds.top+y-halfHeight, bottom: bounds.top+y+halfHeight };
+          if (reserved.some(other => overlaps(box, other))) continue;
+          if (Math.hypot(x-anchorX, y-anchorY) < 24) continue;
+          badge.style.left = x + 'px';
+          badge.style.top = y + 'px';
+          leader.setAttribute('x1', anchorX);
+          leader.setAttribute('y1', anchorY);
+          leader.setAttribute('x2', x);
+          leader.setAttribute('y2', y);
+          dot.setAttribute('cx', anchorX);
+          dot.setAttribute('cy', anchorY);
+          leader.style.display = dot.style.display = '';
+          reserved.push(box);
+          placed = true;
+          break;
+        }
+        if (placed) break;
+      }
+      badge.hidden = !placed;
     }
   }
   function render() {
     const width = stage.clientWidth, height = stage.clientHeight, aspect = width/height;
     if (width !== renderWidth || height !== renderHeight) {
       renderer.setSize(width, height, false);
+      orbitOutline.material.resolution.set(width, height);
+      orbitPath.material.resolution.set(width, height);
       renderWidth = width;
       renderHeight = height;
     }
@@ -250,7 +303,7 @@
     planet.scale.setScalar(isOrbit ? 3.5 : 1);
     $('latitudeRow').hidden = !isOrbit;
     const tall = aspect < 1.25;
-    const viewHeight = isOrbit ? Math.max(120, 142/aspect) : Math.max(tall ? 5.4 : 4.1, 3.85/aspect);
+    const viewHeight = isOrbit ? Math.max(137, 168/aspect) : Math.max(tall ? 5.4 : 4.1, 3.85/aspect);
     const active = isOrbit ? orbitCamera : camera;
     active.left = -viewHeight*aspect/2;
     active.right = -active.left;
@@ -369,10 +422,9 @@
     ep = saturn ? saturnData : earthData;
     orbit = ep.orbit.map(p => v(p).multiplyScalar(ep.scale ?? 60));
     last = orbit.length - 1;
-    for (const path of [orbitPath, faintOrbit]) {
-      path.geometry.dispose();
-      path.geometry = new THREE.BufferGeometry().setFromPoints(orbit);
-    }
+    wideOrbitGeometry.setPositions(orbit.flatMap(point => point.toArray()));
+    faintOrbit.geometry.dispose();
+    faintOrbit.geometry = new THREE.BufferGeometry().setFromPoints(orbit);
     const name = saturn ? 'Saturn' : 'Earth';
     const spin = v(ep.spin).normalize();
     setOrbitAnnotations(spin);

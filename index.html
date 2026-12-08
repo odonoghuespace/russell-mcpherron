@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Russell–McPherron Effect</title>
-  <link rel="stylesheet" href="viewer.css">
+  <link rel="stylesheet" href="viewer.css?v=8">
   <script defer src="vendor/lucide.min.js"></script>
   <script defer src="ephemeris.js?v=5"></script>
   <script defer src="saturn-ephemeris.js"></script>
-  <script defer src="viewer.js?v=7"></script>
+  <script defer src="viewer.js?v=8"></script>
 </head>
 <body>
   <header>
@@ -31,8 +31,9 @@
           <span id="clockLabel">IMF clock angle θ<sub id="clockFrame">GSM</sub> (favorable polarity)</span>
           <strong id="clockAngle"></strong>
         </div>
+        <div class="metric geometry-note" title="The clock angle describes orientation, not the rate of reconnection.">180° = most favourable orientation</div>
         <div class="metric"><span id="angleLabel">GSEQ–GSM rotation |γ|</span> <strong id="angle"></strong></div>
-        <div class="metric geometry-note" title="The clock angle describes orientation, not the rate of reconnection.">180° = most favorable orientation</div>
+        <div class="metric geometry-note" title="For the favourable IMF polarity.">Larger |γ| = more favourable</div>
         <div id="latitudeRow" class="metric" hidden>Heliographic latitude <strong id="latitude"></strong></div>
       </div>
       <ul class="legend" id="legend">
@@ -40,7 +41,9 @@
         <li class="mag" id="magLabel">Geomagnetic north</li>
         <li class="imf">[B<sub>Y</sub>]<sub>GSEQ</sub> direction</li>
       </ul>
-      <div id="seasonMarkers" class="season-markers" hidden aria-label="Season markers"></div>
+      <div id="seasonMarkers" class="season-markers" hidden aria-label="Season markers">
+        <svg id="seasonLeaders" class="season-leaders" aria-hidden="true"></svg>
+      </div>
       <div id="orbitTools" class="orbit-tools" hidden>
         <div class="orbit-center" role="group" aria-label="Orbit center">
           <button id="focusEarth" type="button" aria-pressed="true" aria-label="Center on Earth">Earth</button>
