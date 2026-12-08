@@ -44,3 +44,5 @@ See [Lockwood et al., Figure 1](https://doi.org/10.1029/2025JA034732),
 and [NOAA's WMM2025 geomagnetic poles](https://www.ncei.noaa.gov/products/wandering-geomagnetic-poles).
 Earth imagery: [NASA/Goddard Space Flight Center Scientific Visualization Studio](https://svs.gsfc.nasa.gov/2915/).
 Blue Marble data courtesy of Reto Stöckli (NASA/GSFC) and NASA Earth Observatory.
+This is an independent visualisation. The scientific citations and image
+credits do not imply endorsement.

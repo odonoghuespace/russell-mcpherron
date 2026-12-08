@@ -11,14 +11,11 @@
     showError('The orbital data did not load. Try refreshing this page.');
     return;
   }
-  let THREE, OrbitControls, Line2, LineGeometry, LineMaterial;
+  let THREE, OrbitControls;
   try {
-    [THREE, { OrbitControls }, { Line2 }, { LineGeometry }, { LineMaterial }] = await Promise.all([
+    [THREE, { OrbitControls }] = await Promise.all([
       import('./vendor/three.module.js'),
       import('./vendor/OrbitControls.js'),
-      import('./vendor/Line2.js'),
-      import('./vendor/LineGeometry.js'),
-      import('./vendor/LineMaterial.js'),
     ]);
   } catch (error) {
     showError('The local 3D libraries did not load. Try refreshing this page.', error);
@@ -26,7 +23,7 @@
   }
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
   } catch (error) {
     showError('WebGL is unavailable. Try a browser with hardware acceleration enabled.', error);
     return;
@@ -39,7 +36,6 @@
   const globeBase = new THREE.Quaternion();
   const stage = $('stage');
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x080b10);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 600);
   const orbitCamera = camera.clone();
   camera.up.copy(z);
@@ -47,6 +43,11 @@
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.domElement.setAttribute('aria-label', 'Sun–Earth geometry in three dimensions');
   stage.prepend(renderer.domElement);
+  const orbitInk = document.createElement('canvas');
+  orbitInk.className = 'orbit-ink';
+  orbitInk.setAttribute('aria-hidden', 'true');
+  stage.prepend(orbitInk);
+  const ink = orbitInk.getContext('2d');
 
   const colors = { spin: 0x5bbcff, mag: 0xff739f, imf: 0x73eeb0, sun: 0xffbe55 };
   const mesh = (geometry, color) => new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color }));
@@ -113,16 +114,7 @@
   orient(sunAxis, solar);
   const offset = trace([v([0, 0, 0]), v([0, 0, 0])], colors.sun);
   offset.frustumCulled = false;
-  const wideOrbitGeometry = new LineGeometry();
-  const orbitOutline = new Line2(wideOrbitGeometry, new LineMaterial({
-    color: 0x10141b, linewidth: 5, depthWrite: false,
-  }));
-  const orbitPath = new Line2(wideOrbitGeometry, new LineMaterial({
-    color: 0xffffff, linewidth: 3, vertexColors: true, depthWrite: false,
-  }));
-  orbitOutline.renderOrder = -2;
-  orbitPath.renderOrder = -1;
-  overview.add(sun, sunAxis, offset, orbitOutline, orbitPath);
+  overview.add(sun, sunAxis, offset);
   scene.add(overview);
   const faintOrbit = trace([], 0x273640);
   // Draw before the opaque globe so the edge-on path never crosses its face.
@@ -135,6 +127,14 @@
   $('scaleColors').style.background = 'linear-gradient(to right, ' + ramp.map(
     ([angle, color]) => color + ' ' + ((angle-90)/.9) + '%').join(',') + ')';
   const palette = ramp.map(([, color]) => new THREE.Color(color));
+  function orbitColor(angle) {
+    const upper = ramp.findIndex(([stop], index) => index > 0 && angle <= stop);
+    const j = upper > 0 ? upper-1 : ramp.length-2;
+    const t = THREE.MathUtils.inverseLerp(ramp[j][0], ramp[j+1][0], angle);
+    return '#' + palette[j].clone().lerp(palette[j+1], t).getHexString();
+  }
+  const strokeColors = Array.from({length: 181}, (_, i) => orbitColor(90+i/2));
+  let orbitSegments = [];
   const seasons = [
     ['springEquinox', 'N. spring equinox', 'Spring equinox'],
     ['summerSolstice', 'N. summer solstice', 'Summer solstice'],
@@ -214,15 +214,42 @@
     most = extremum(clock, 1);
     $('least').title = $('most').title = saturn ? 'Geometry only: favorable clock angle' :
       'Geometry only: daily peak favorable clock angle';
-    const rgb = new Float32Array(clock.length*3);
-    for (const [i, angle] of clock.entries()) {
-      const upper = ramp.findIndex(([stop], index) => index > 0 && angle <= stop);
-      const j = upper > 0 ? upper-1 : ramp.length-2;
-      const t = THREE.MathUtils.inverseLerp(ramp[j][0], ramp[j+1][0], angle);
-      palette[j].clone().lerp(palette[j+1], t).toArray(rgb, i*3);
+    orbitSegments = [];
+    for (let start = 0; start < last; start += 3) {
+      const end = Math.min(last, start+3);
+      orbitSegments.push({ start, end, color: Math.round(clock[start]+clock[end]-180) });
     }
-    wideOrbitGeometry.setColors(rgb);
     $('scaleTitle').textContent = saturn ? 'Favorable clock angle' : 'Daily peak favorable clock angle';
+  }
+  function drawOrbitGuide(width, height) {
+    ink.clearRect(0, 0, width, height);
+    const directions = new Map(), projected = new THREE.Vector3();
+    function project(index) {
+      projected.copy(orbit[index]).project(orbitCamera);
+      return [(projected.x+1)*width/2, (1-projected.y)*height/2];
+    }
+    let previous = project(0);
+    ink.beginPath();
+    ink.moveTo(...previous);
+    for (const segment of orbitSegments) {
+      const end = project(segment.end);
+      ink.lineTo(...end);
+      if (!directions.has(segment.color)) directions.set(segment.color, new Path2D());
+      const path = directions.get(segment.color);
+      path.moveTo(...previous);
+      path.lineTo(...end);
+      previous = end;
+    }
+    ink.lineCap = 'round';
+    ink.lineJoin = 'round';
+    ink.strokeStyle = '#10141b';
+    ink.lineWidth = 5;
+    ink.stroke();
+    ink.lineWidth = 3;
+    for (const [color, path] of directions) {
+      ink.strokeStyle = strokeColors[color];
+      ink.stroke(path);
+    }
   }
   function placeSeasonBadges(width, height) {
     const reserved = [...stage.querySelectorAll('.readout, .legend, .orbit-tools')]
@@ -284,8 +311,10 @@
     const width = stage.clientWidth, height = stage.clientHeight, aspect = width/height;
     if (width !== renderWidth || height !== renderHeight) {
       renderer.setSize(width, height, false);
-      orbitOutline.material.resolution.set(width, height);
-      orbitPath.material.resolution.set(width, height);
+      const ratio = renderer.getPixelRatio();
+      orbitInk.width = Math.round(width*ratio);
+      orbitInk.height = Math.round(height*ratio);
+      ink.setTransform(ratio, 0, 0, ratio, 0, 0);
       renderWidth = width;
       renderHeight = height;
     }
@@ -343,7 +372,10 @@
     $('time').value = frame;
     $('time').setAttribute('aria-valuetext', date);
     renderer.render(scene, active);
-    if (isOrbit) placeSeasonBadges(width, height);
+    if (isOrbit) {
+      drawOrbitGuide(width, height);
+      placeSeasonBadges(width, height);
+    }
   }
   function togglePlay(value = !playing) {
     playing = value;
@@ -366,6 +398,7 @@
     renderer.domElement.style.touchAction = value ? 'none' : 'auto';
     $('orbitTools').hidden = !value;
     $('orbitScale').hidden = !value;
+    orbitInk.hidden = !value;
     $('seasonMarkers').hidden = !value;
     $('close').setAttribute('aria-pressed', String(!value));
     $('orbit').setAttribute('aria-pressed', String(value));
@@ -422,7 +455,6 @@
     ep = saturn ? saturnData : earthData;
     orbit = ep.orbit.map(p => v(p).multiplyScalar(ep.scale ?? 60));
     last = orbit.length - 1;
-    wideOrbitGeometry.setPositions(orbit.flatMap(point => point.toArray()));
     faintOrbit.geometry.dispose();
     faintOrbit.geometry = new THREE.BufferGeometry().setFromPoints(orbit);
     const name = saturn ? 'Saturn' : 'Earth';
@@ -454,6 +486,7 @@
     useTexture(name, saturn ? 'saturn.jpg' : window.RM_EARTH, saturn ? 0xbca581 : 0x3d8fcc);
   }
   $('status').hidden = true;
+  orbitInk.hidden = true;
   selectPlanet(false);
   requestAnimationFrame(update);
 })();
