@@ -2,12 +2,12 @@
 (async () => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const ep = window.RM_EPHEMERIS;
+  const earthData = window.RM_EPHEMERIS, saturnData = window.RM_SATURN;
   function showError(message, error) {
     $('status').textContent = message;
     if (error) console.error(error);
   }
-  if (!ep) {
+  if (!earthData || !saturnData) {
     showError('The orbital data did not load. Try refreshing this page.');
     return;
   }
@@ -30,11 +30,10 @@
   }
   const v = xyz => new THREE.Vector3(...xyz);
   const z = v([0, 0, 1]);
-  const spin = v(ep.spin).normalize();
-  const solar = v(ep.solar).normalize();
-  const globeBase = new THREE.Quaternion().setFromUnitVectors(z, spin);
-  const orbit = ep.orbit.map(p => v(p).multiplyScalar(60));
-  const last = orbit.length - 1;
+  const solar = v(earthData.solar).normalize();
+  let ep = earthData, saturn = false;
+  let orbit, last;
+  const globeBase = new THREE.Quaternion();
   const stage = $('stage');
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x080b10);
@@ -90,8 +89,18 @@
   const imfAxis = axis(1.52, .016, colors.imf, true);
   spinAxis.add(rim(.76, colors.spin));
   magAxis.add(rim(.93, colors.mag));
-  orient(spinAxis, spin);
   planet.add(globe, spinAxis, magAxis, imfAxis);
+  const saturnRings = new THREE.Group();
+  for (const [inner, outer, color] of [
+    [74658, 91975, 0x786654], [91975, 117580, 0xb6a48a],
+    [122170, 133589, 0x9c8d76], [133915, 136775, 0x90816b],
+  ]) {
+    const scale = .52 / 60268;
+    const band = mesh(new THREE.RingGeometry(inner*scale, outer*scale, 128), color);
+    band.material.side = THREE.DoubleSide;
+    saturnRings.add(band);
+  }
+  planet.add(saturnRings);
   scene.add(planet);
 
   const overview = new THREE.Group();
@@ -101,16 +110,17 @@
   orient(sunAxis, solar);
   const offset = trace([v([0, 0, 0]), v([0, 0, 0])], colors.sun);
   offset.frustumCulled = false;
-  overview.add(sun, sunAxis, offset, trace(orbit, 0x66899e));
+  const orbitPath = trace([], 0x66899e);
+  overview.add(sun, sunAxis, offset, orbitPath);
   scene.add(overview);
-  const faintOrbit = trace(orbit, 0x273640);
+  const faintOrbit = trace([], 0x273640);
   // Draw before the opaque globe so the edge-on path never crosses its face.
   faintOrbit.material.depthWrite = false;
   faintOrbit.renderOrder = -1;
   scene.add(faintOrbit);
   const overviewDir = v([0, -142, 225]).normalize();
 
-  let frame = ep.peaks[0], playing = false, isOrbit = false, dirty = true;
+  let frame = earthData.peaks[0], playing = false, isOrbit = false, dirty = true;
   let playHead = frame, previousTime = performance.now();
   let centerOnEarth = true, followedFrame = frame;
   let renderWidth = 0, renderHeight = 0;
@@ -130,14 +140,13 @@
     followedFrame = frame;
     navigation.target.copy(earthCentered ? orbit[frame] : v([0, 0, 0]));
     orbitCamera.position.copy(navigation.target).addScaledVector(overviewDir, 266);
-    orbitCamera.zoom = earthCentered ? 8 : 1;
+    orbitCamera.zoom = earthCentered ? (saturn ? 6 : 8) : 1;
     orbitCamera.updateProjectionMatrix();
     navigation.update();
     $('focusEarth').setAttribute('aria-pressed', String(earthCentered));
     $('focusSun').setAttribute('aria-pressed', String(!earthCentered));
     dirty = true;
   }
-  resetOrbit(true);
   const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
   function formatted(day) {
     return day.slice(8) + '-' + months[Number(day.slice(5, 7))-1] + '-' + day.slice(0, 4);
@@ -152,8 +161,11 @@
     const pos = orbit[frame];
     const sunward = pos.clone().normalize().negate();
     planet.position.copy(pos);
-    globe.quaternion.copy(globeBase).multiply(new THREE.Quaternion().setFromAxisAngle(z, ep.greenwich[frame]));
-    orient(magAxis, v(ep.mag[frame]).normalize());
+    globe.quaternion.copy(globeBase);
+    if (!saturn) {
+      globe.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(z, ep.greenwich[frame]));
+      orient(magAxis, v(ep.mag[frame]).normalize());
+    }
     orient(imfAxis, v(ep.gseq_y[frame]).normalize());
     overview.visible = isOrbit;
     faintOrbit.visible = !isOrbit;
@@ -191,7 +203,8 @@
     const date = formatted(day) + ' UTC';
     $('date').dateTime = day;
     $('date').textContent = date;
-    $('angle').textContent = ep.daily_tilt[day].map(value => value.toFixed(1)).join('–') + '°';
+    $('angle').textContent = (saturn ? ep.tilt[frame].toFixed(1) :
+      ep.daily_tilt[day].map(value => value.toFixed(1)).join('–')) + '°';
     $('time').value = frame;
     $('time').setAttribute('aria-valuetext', date);
     renderer.render(scene, active);
@@ -221,7 +234,8 @@
     dirty = true;
   }
   $('play').addEventListener('click', () => togglePlay());
-  $('time').max = last;
+  $('earth').addEventListener('click', () => selectPlanet(false));
+  $('saturn').addEventListener('click', () => selectPlanet(true));
   $('time').addEventListener('input', event => seek(event.target.value));
   $('close').addEventListener('click', () => switchView(false));
   $('orbit').addEventListener('click', () => switchView(true));
@@ -240,7 +254,7 @@
   function update(now) {
     if (playing) {
       const elapsed = Math.min((now - previousTime)/1000, .15);
-      playHead = (playHead + elapsed*ep.fps*Number($('speed').value)) % (last + 1);
+      playHead = (playHead + elapsed*earthData.fps*.5*Number($('speed').value)) % (last + 1);
       const next = Math.floor(playHead);
       if (frame !== next) { frame = next; dirty = true; }
     }
@@ -248,14 +262,61 @@
     if (dirty) { dirty = false; render(); }
     requestAnimationFrame(update);
   }
-  new THREE.TextureLoader().load(window.RM_EARTH, texture => {
-    texture.colorSpace = THREE.SRGBColorSpace;
-    globeMaterial.map = texture;
-    globeMaterial.color.set(0xffffff);
-    globeMaterial.needsUpdate = true;
-    dirty = true;
-  });
+  const textures = new Map();
+  function useTexture(name, source, fallback) {
+    function apply(texture) {
+      if ((saturn ? 'Saturn' : 'Earth') !== name) return;
+      globeMaterial.map = texture;
+      globeMaterial.color.set(texture ? 0xffffff : fallback);
+      globeMaterial.needsUpdate = true;
+      dirty = true;
+    }
+    if (textures.has(name)) { apply(textures.get(name)); return; }
+    apply(null);
+    new THREE.TextureLoader().load(source, texture => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      textures.set(name, texture);
+      apply(texture);
+    });
+  }
+  function selectPlanet(useSaturn) {
+    saturn = useSaturn;
+    ep = saturn ? saturnData : earthData;
+    orbit = ep.orbit.map(p => v(p).multiplyScalar(ep.scale ?? 60));
+    last = orbit.length - 1;
+    for (const path of [orbitPath, faintOrbit]) {
+      path.geometry.dispose();
+      path.geometry = new THREE.BufferGeometry().setFromPoints(orbit);
+    }
+    const name = saturn ? 'Saturn' : 'Earth';
+    const spin = v(ep.spin).normalize();
+    orient(spinAxis, spin);
+    orient(saturnRings, spin);
+    globeBase.setFromUnitVectors(z, spin);
+    globe.scale.z = saturn ? 0.902 : 1;
+    saturnRings.visible = saturn;
+    magAxis.visible = !saturn;
+    $('magLabel').hidden = saturn;
+    $('spinLabel').textContent = saturn ? 'Spin and magnetic axis' : 'Earth rotation';
+    $('angleLabel').textContent = saturn ? 'Frame rotation |γ| (Saturn)' : 'GSEQ–GSM rotation |γ|';
+    $('subject').textContent = name.toUpperCase() + ' / SOLAR WIND';
+    $('earth').setAttribute('aria-pressed', String(!saturn));
+    $('saturn').setAttribute('aria-pressed', String(saturn));
+    $('focusEarth').textContent = name;
+    $('focusEarth').setAttribute('aria-label', 'Center on ' + name);
+    $('time').max = last;
+    $('time').setAttribute('aria-label', name + ' orbital date');
+    $('spring').textContent = saturn ? 'First peak' : 'Spring peak';
+    $('autumn').textContent = saturn ? 'Second peak' : 'Autumn peak';
+    for (const [index, tick] of [...$('ticks').children].entries()) {
+      const day = ep.days[Math.round(index * last / 4)];
+      tick.textContent = saturn ? day.slice(0, 4) : months[Number(day.slice(5,7))-1];
+    }
+    seek(saturn ? 0 : ep.peaks[0]);
+    resetOrbit(centerOnEarth);
+    useTexture(name, saturn ? 'saturn.jpg' : window.RM_EARTH, saturn ? 0xbca581 : 0x3d8fcc);
+  }
   $('status').hidden = true;
-  togglePlay(false);
+  selectPlanet(false);
   requestAnimationFrame(update);
 })();

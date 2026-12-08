@@ -10,7 +10,19 @@ The daily readout is the range of the magnitude of the GSEQ–GSM frame rotation
 |γ|, evaluated over each UTC day. Neither IMF polarity nor magnetic field strength
 is prescribed. The geomagnetic axis comes from the WMM2025 centered dipole; Earth
 positions use JPL DE440s. The solar pole is the IAU J2000 direction. The overview
-shows signed heliographic latitude. Sun and Earth sizes are schematic.
+shows signed heliographic latitude. Planet and Sun sizes are schematic.
+
+The Saturn view covers 27-Jun-1997 through 08-Dec-2026, one mean sidereal
+Saturn year (10,755.699 days). It uses DE440s and SAT441 for Saturn's heliocentric
+position and the NAIF IAU_SATURN pole. The dipole is treated as aligned with
+the rotation axis; Cassini constrained its offset to less than 0.007 degrees.
+The angle is the analogous geometry in a Saturn-centered frame, not a model
+of measured Saturnian solar-wind coupling. There is no modeled spin-phase
+variation in the angle. The texture's longitude is fixed rather than showing
+an aliased sequence of the many thousands of daily rotations.
+Saturn map by [Solar System Scope](https://www.solarsystemscope.com/textures/),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), mapped onto an
+oblate globe. The main ring bands are schematic.
 
 In Orbit view, drag to rotate around the selected Earth or Sun, and scroll or
 pinch to zoom. The default is Earth, which stays centered as it moves. Reset

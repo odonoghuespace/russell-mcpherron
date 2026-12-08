@@ -7,11 +7,16 @@
   <link rel="stylesheet" href="viewer.css">
   <script defer src="vendor/lucide.min.js"></script>
   <script defer src="ephemeris.js"></script>
-  <script defer src="viewer.js?v=3"></script>
+  <script defer src="saturn-ephemeris.js"></script>
+  <script defer src="viewer.js?v=4"></script>
 </head>
 <body>
   <header>
-    <div><p class="eyebrow">EARTH / SOLAR WIND</p><h1>Russell–McPherron Effect</h1></div>
+    <div><p class="eyebrow" id="subject">EARTH / SOLAR WIND</p><h1>Russell–McPherron Effect</h1></div>
+    <div class="views" role="group" aria-label="Planet">
+      <button id="earth" aria-pressed="true">Earth</button>
+      <button id="saturn" aria-pressed="false">Saturn</button>
+    </div>
     <div class="views" aria-label="View">
       <button id="close" aria-pressed="true">Sunward</button>
       <button id="orbit" aria-pressed="false">Orbit</button>
@@ -22,17 +27,17 @@
       <p id="status" role="status">Loading orbital geometry…</p>
       <div class="readout">
         <time id="date"></time>
-        <div class="metric">GSEQ–GSM rotation |γ| <strong id="angle"></strong></div>
+        <div class="metric"><span id="angleLabel">GSEQ–GSM rotation |γ|</span> <strong id="angle"></strong></div>
         <div id="latitudeRow" class="metric" hidden>Heliographic latitude <strong id="latitude"></strong></div>
       </div>
       <ul class="legend" id="legend">
-        <li class="spin">Earth rotation</li>
-        <li class="mag">Geomagnetic north</li>
+        <li class="spin" id="spinLabel">Earth rotation</li>
+        <li class="mag" id="magLabel">Geomagnetic north</li>
         <li class="imf">[B<sub>Y</sub>]<sub>GSEQ</sub> direction</li>
       </ul>
       <div id="orbitTools" class="orbit-tools" hidden>
         <div class="orbit-center" role="group" aria-label="Orbit center">
-          <button id="focusEarth" type="button" aria-pressed="true">Earth</button>
+          <button id="focusEarth" type="button" aria-pressed="true" aria-label="Center on Earth">Earth</button>
           <button id="focusSun" type="button" aria-pressed="false">Sun</button>
         </div>
         <button id="resetOrbit" type="button" aria-label="Reset orbit view" title="Reset orbit view"><i data-lucide="rotate-ccw"></i></button>
@@ -42,10 +47,10 @@
       <button id="play" class="icon" aria-label="Play" title="Play"><i data-lucide="play"></i></button>
       <div class="timeline">
         <input id="time" type="range" min="0" max="3654" value="0" aria-label="Orbital date">
-        <div class="months" aria-hidden="true"><span>Jan</span><span>Apr</span><span>Jul</span><span>Oct</span><span>Jan</span></div>
+        <div class="months" id="ticks" aria-hidden="true"><span>Jan</span><span>Apr</span><span>Jul</span><span>Oct</span><span>Jan</span></div>
       </div>
       <label class="sr-only" for="speed">Playback speed</label>
-      <select id="speed" title="Playback speed"><option value=".25">0.25×</option><option value=".5" selected>0.5×</option><option value="1">1×</option></select>
+      <select id="speed" title="Playback speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
     </div>
     <nav class="jumps" aria-label="Peak rotation">
       <button id="spring">Spring peak</button><button id="autumn">Autumn peak</button>
@@ -56,6 +61,8 @@
     <a href="https://ssd.jpl.nasa.gov/planets/eph_export.html">JPL DE440</a>
     <a href="https://www.ncei.noaa.gov/products/wandering-geomagnetic-poles">WMM2025</a>
     <a href="https://svs.gsfc.nasa.gov/2915/">NASA Blue Marble</a>
+    <a href="https://doi.org/10.1016/j.icarus.2019.113541">Cassini dipole</a>
+    <a href="https://www.solarsystemscope.com/textures/">Saturn texture: Solar System Scope (CC BY 4.0)</a>
   </footer>
 </body>
 </html>
