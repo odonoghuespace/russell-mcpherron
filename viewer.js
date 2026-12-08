@@ -3,16 +3,29 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const ep = window.RM_EPHEMERIS;
-  let renderer, THREE, OrbitControls;
+  function showError(message, error) {
+    $('status').textContent = message;
+    if (error) console.error(error);
+  }
+  if (!ep) {
+    showError('The orbital data did not load. Try refreshing this page.');
+    return;
+  }
+  let THREE, OrbitControls;
   try {
-    if (!ep) throw Error('Could not load the ephemeris.');
     [THREE, { OrbitControls }] = await Promise.all([
-      import('three'),
-      import('https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/controls/OrbitControls.js'),
+      import('./vendor/three.module.js'),
+      import('./vendor/OrbitControls.js'),
     ]);
+  } catch (error) {
+    showError('The local 3D libraries did not load. Try refreshing this page.', error);
+    return;
+  }
+  let renderer;
+  try {
     renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-  } catch (err) {
-    $('status').textContent = 'The 3D viewer could not load. Check your connection and WebGL support.';
+  } catch (error) {
+    showError('WebGL is unavailable. Try a browser with hardware acceleration enabled.', error);
     return;
   }
   const v = xyz => new THREE.Vector3(...xyz);

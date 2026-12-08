@@ -1,8 +1,10 @@
 # Russell–McPherron Effect
 
 An animated comparison of the GSEQ transverse field direction and GSM north.
-Open `index.html` or visit [the GitHub Pages viewer](https://odonoghuespace.github.io/russell-mcpherron/).
-The viewer needs WebGL and an internet connection to load Three.js and Lucide.
+Visit [the GitHub Pages viewer](https://odonoghuespace.github.io/russell-mcpherron/).
+For local use, serve this folder over HTTP (e.g. `python -m http.server`).
+The viewer requires WebGL. Its pinned Three.js and Lucide dependencies, with
+licenses, are served from `vendor/`; no third-party CDN requests are needed.
 
 The daily readout is the range of the magnitude of the GSEQ–GSM frame rotation,
 |γ|, evaluated over each UTC day. Neither IMF polarity nor magnetic field strength
