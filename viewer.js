@@ -135,11 +135,13 @@
   }
   const strokeColors = Array.from({length: 181}, (_, i) => orbitColor(90+i/2));
   let orbitSegments = [];
-  const seasons = [
+  const events = [
     ['springEquinox', 'N. spring equinox', 'Spring equinox'],
     ['summerSolstice', 'N. summer solstice', 'Summer solstice'],
     ['autumnEquinox', 'N. autumn equinox', 'Autumn equinox'],
     ['winterSolstice', 'N. winter solstice', 'Winter solstice'],
+    ['least', 'Least favorable geometry', 'Least favorable'],
+    ['most', 'Most favorable geometry', 'Most favorable'],
   ].map(([id, label, short]) => {
     const badge = document.createElement('button');
     badge.type = 'button';
@@ -155,7 +157,7 @@
     $(id).addEventListener('click', () => seek(event.index));
     return event;
   });
-  let least = 0, most = 0;
+  const [spring, summer, autumn, winter, least, most] = events;
 
   let frame = earthData.peaks[0], playing = false, isOrbit = false, dirty = true;
   let playHead = frame, previousTime = performance.now();
@@ -200,20 +202,21 @@
     for (let i = 1; i <= last; i++) {
       const before = declination[i-1], after = declination[i];
       const nearest = Math.abs(before) < Math.abs(after) ? i-1 : i;
-      if (before < 0 && after >= 0) seasons[0].index = nearest;
-      if (before > 0 && after <= 0) seasons[2].index = nearest;
+      if (before < 0 && after >= 0) spring.index = nearest;
+      if (before > 0 && after <= 0) autumn.index = nearest;
     }
-    seasons[1].index = extremum(declination, 1);
-    seasons[3].index = extremum(declination, -1);
-    for (const event of seasons) {
+    summer.index = extremum(declination, 1);
+    winter.index = extremum(declination, -1);
+    least.index = extremum(clock, -1);
+    most.index = extremum(clock, 1);
+    for (const event of events) {
       const date = formatted(ep.days[event.index]);
-      event.badge.title = $(event.id).title = event.label + ' · ' + date;
+      const metric = event === least || event === most
+        ? (saturn ? ' · ' : ' · daily peak ') + clock[event.index].toFixed(1) + '°'
+        : '';
+      event.badge.title = $(event.id).title = event.label + ' · ' + date + metric;
       event.point = orbit[event.index];
     }
-    least = extremum(clock, -1);
-    most = extremum(clock, 1);
-    $('least').title = $('most').title = saturn ? 'Geometry only: favorable clock angle' :
-      'Geometry only: daily peak favorable clock angle';
     orbitSegments = [];
     for (let start = 0; start < last; start += 3) {
       const end = Math.min(last, start+3);
@@ -251,7 +254,7 @@
       ink.stroke(path);
     }
   }
-  function placeSeasonBadges(width, height) {
+  function placeOrbitBadges(width, height) {
     const reserved = [...stage.querySelectorAll('.readout, .legend, .orbit-tools')]
       .map(node => node.getBoundingClientRect());
     const bounds = stage.getBoundingClientRect();
@@ -270,7 +273,8 @@
     });
     const overlaps = (box, other) => box.left < other.right && box.right > other.left &&
       box.top < other.bottom && box.bottom > other.top;
-    for (const { badge, point, leader, dot } of seasons) {
+    // Place the extrema first so nearby seasonal labels cannot crowd them out.
+    for (const { badge, point, leader, dot } of [least, most, spring, summer, autumn, winter]) {
       const [anchorX, anchorY, depth] = screen(point);
       badge.hidden = !(depth > -1 && depth < 1 && anchorX > 0 && anchorX < width &&
         anchorY > 0 && anchorY < height);
@@ -374,7 +378,7 @@
     renderer.render(scene, active);
     if (isOrbit) {
       drawOrbitGuide(width, height);
-      placeSeasonBadges(width, height);
+      placeOrbitBadges(width, height);
     }
   }
   function togglePlay(value = !playing) {
@@ -413,8 +417,6 @@
   $('focusEarth').addEventListener('click', () => resetOrbit(true));
   $('focusSun').addEventListener('click', () => resetOrbit(false));
   $('resetOrbit').addEventListener('click', () => resetOrbit(centerOnEarth));
-  $('least').addEventListener('click', () => seek(least));
-  $('most').addEventListener('click', () => seek(most));
   window.addEventListener('keydown', event => {
     if (event.code === 'Space' && event.target === document.body) {
       event.preventDefault();

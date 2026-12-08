@@ -26,8 +26,8 @@ button[aria-pressed="true"] { background: #26483d; border-color: #74bf9e; }
 #scaleColors { height: 6px; border-radius: 2px; margin-bottom: 3px; }
 .season-markers { position: absolute; inset: 0; pointer-events: none; }
 .season-leaders { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
-.season-leaders line { stroke: #bcc9d3; stroke-width: 1.15; stroke-dasharray: 4 4; }
-.season-leaders circle { fill: #e8edf5; stroke: #10141b; stroke-width: 1.2; }
+.season-leaders line { stroke: #fff; stroke-width: 1; }
+.season-leaders circle { fill: #fff; stroke: #10141b; stroke-width: 1.2; }
 .season-marker { position: absolute; padding: 3px 6px; transform: translate(-50%, -50%); pointer-events: auto; font-size: 11px; white-space: nowrap; background: #131b22; border-color: #54616b; }
 .legend { top: 14px; right: max(20px, calc((100% - 1250px) / 2)); padding: 0; margin: 0; list-style: none; font-size: 13px; line-height: 1.85; }
 .legend li::before { content: ''; display: inline-block; width: 13px; height: 2px; background: currentColor; margin: 0 8px 4px 0; }
