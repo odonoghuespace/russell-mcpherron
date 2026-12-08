@@ -8,12 +8,12 @@ licenses, are served from `vendor/`; no third-party CDN requests are needed.
 
 The daily Earth readout is the range of the magnitude of the GSEQ–GSM frame
 rotation, |γ|, evaluated over each UTC day. The timestamp is the start of the
-current three-hour UTC bin. The potential southward fraction is sin(|γ|),
-expressed as a percentage of the modeled transverse IMF for the favorable
-polarity. It uses the same daily angle range for Earth, and the current sampled
-angle for Saturn. This is a geometric projection, not a probability or rate of
-reconnection. Neither actual IMF polarity nor magnetic field strength is
-prescribed. The geomagnetic axis comes from the WMM2025 centered dipole; Earth
+current three-hour UTC bin. The headline IMF clock angle uses the favorable
+polarity of the idealized transverse field: θ = 90° + |γ|. The opposite
+polarity would give 90° − |γ|. Both angles use the same daily range for Earth
+and the current sampled geometry for Saturn. Neither actual IMF polarity nor
+magnetic field strength is prescribed. The geomagnetic axis comes from the
+WMM2025 centered dipole; Earth
 positions use JPL DE440s. The solar pole is the IAU J2000 direction. The overview
 shows signed heliographic latitude. Planet and Sun sizes are schematic.
 

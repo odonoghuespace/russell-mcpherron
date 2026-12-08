@@ -8,7 +8,7 @@
   <script defer src="vendor/lucide.min.js"></script>
   <script defer src="ephemeris.js?v=5"></script>
   <script defer src="saturn-ephemeris.js"></script>
-  <script defer src="viewer.js?v=5"></script>
+  <script defer src="viewer.js?v=6"></script>
 </head>
 <body>
   <header>
@@ -27,10 +27,11 @@
       <p id="status" role="status">Loading orbital geometry…</p>
       <div class="readout">
         <time id="date"></time>
-        <div class="metric"><span id="angleLabel">GSEQ–GSM rotation |γ|</span> <strong id="angle"></strong></div>
-        <div class="metric" title="How much of the sideways magnetic field can point southward for the favorable polarity. This is not a reconnection probability.">
-          Potential southward fraction <strong id="southward"></strong>
+        <div class="metric" title="Clock angle for the idealized IMF polarity that gives a southward projection. 0° is magnetic north, 90° is sideways, and 180° is magnetic south.">
+          <span id="clockLabel">IMF clock angle θ<sub id="clockFrame">GSM</sub> (favorable polarity)</span>
+          <strong id="clockAngle"></strong>
         </div>
+        <div class="metric"><span id="angleLabel">GSEQ–GSM rotation |γ|</span> <strong id="angle"></strong></div>
         <div id="latitudeRow" class="metric" hidden>Heliographic latitude <strong id="latitude"></strong></div>
       </div>
       <ul class="legend" id="legend">

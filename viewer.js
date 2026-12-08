@@ -207,9 +207,8 @@
     $('date').textContent = date;
     const angles = saturn ? [ep.tilt[frame]] : ep.daily_tilt[day];
     $('angle').textContent = angles.map(value => value.toFixed(1)).join('–') + '°';
-    // Projection of the transverse field along magnetic south, if the polarity favors it.
-    $('southward').textContent = angles.map(value =>
-      Math.round(100 * Math.sin(THREE.MathUtils.degToRad(value))) + '%').join('–');
+    // Use the polarity of the idealized transverse IMF that projects southward.
+    $('clockAngle').textContent = angles.map(value => (90 + value).toFixed(1)).join('–') + '°';
     $('time').value = frame;
     $('time').setAttribute('aria-valuetext', date);
     renderer.render(scene, active);
@@ -303,6 +302,7 @@
     magAxis.visible = !saturn;
     $('magLabel').hidden = saturn;
     $('spinLabel').textContent = saturn ? 'Spin and magnetic axis' : 'Earth rotation';
+    $('clockFrame').hidden = saturn;
     $('angleLabel').textContent = saturn ? 'Frame rotation |γ| (Saturn)' : 'Daily GSEQ–GSM rotation |γ|';
     $('subject').textContent = name.toUpperCase() + ' / SOLAR WIND';
     $('earth').setAttribute('aria-pressed', String(!saturn));
