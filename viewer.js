@@ -103,34 +103,41 @@
   offset.frustumCulled = false;
   overview.add(sun, sunAxis, offset, trace(orbit, 0x66899e));
   scene.add(overview);
+  const faintOrbit = trace(orbit, 0x273640);
+  // Draw before the opaque globe so the edge-on path never crosses its face.
+  faintOrbit.material.depthWrite = false;
+  faintOrbit.renderOrder = -1;
+  scene.add(faintOrbit);
   const overviewDir = v([0, -142, 225]).normalize();
 
   let frame = ep.peaks[0], playing = false, isOrbit = false, dirty = true;
   let playHead = frame, previousTime = performance.now();
-  let following = false, followedFrame = frame;
+  let centerOnEarth = true, followedFrame = frame;
   let renderWidth = 0, renderHeight = 0;
   const navigation = new OrbitControls(orbitCamera, renderer.domElement);
-  navigation.mouseButtons.LEFT = THREE.MOUSE.PAN;
+  navigation.enablePan = false;
+  navigation.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
   navigation.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
-  navigation.touches.ONE = THREE.TOUCH.PAN;
-  navigation.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+  navigation.touches.ONE = THREE.TOUCH.ROTATE;
+  navigation.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
   navigation.minZoom = .6;
   navigation.maxZoom = 28;
   navigation.enabled = false;
   renderer.domElement.style.touchAction = 'auto';
   navigation.addEventListener('change', () => { dirty = true; });
-  function resetOrbit(follow) {
-    following = follow;
+  function resetOrbit(earthCentered) {
+    centerOnEarth = earthCentered;
     followedFrame = frame;
-    navigation.target.copy(follow ? orbit[frame] : v([0, 0, 0]));
+    navigation.target.copy(earthCentered ? orbit[frame] : v([0, 0, 0]));
     orbitCamera.position.copy(navigation.target).addScaledVector(overviewDir, 266);
-    orbitCamera.zoom = follow ? 8 : 1;
+    orbitCamera.zoom = earthCentered ? 8 : 1;
     orbitCamera.updateProjectionMatrix();
     navigation.update();
-    $('focusEarth').setAttribute('aria-pressed', String(follow));
+    $('focusEarth').setAttribute('aria-pressed', String(earthCentered));
+    $('focusSun').setAttribute('aria-pressed', String(!earthCentered));
     dirty = true;
   }
-  resetOrbit(false);
+  resetOrbit(true);
   const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
   function formatted(day) {
     return day.slice(8) + '-' + months[Number(day.slice(5, 7))-1] + '-' + day.slice(0, 4);
@@ -149,6 +156,7 @@
     orient(magAxis, v(ep.mag[frame]).normalize());
     orient(imfAxis, v(ep.gseq_y[frame]).normalize());
     overview.visible = isOrbit;
+    faintOrbit.visible = !isOrbit;
     planet.scale.setScalar(isOrbit ? 3.5 : 1);
     $('latitudeRow').hidden = !isOrbit;
     const tall = aspect < 1.25;
@@ -164,7 +172,7 @@
       coords.setXYZ(0, pos.x, pos.y, pos.z);
       coords.setXYZ(1, ground.x, ground.y, ground.z);
       coords.needsUpdate = true;
-      if (following && followedFrame !== frame) {
+      if (centerOnEarth && followedFrame !== frame) {
         const delta = pos.clone().sub(orbit[followedFrame]);
         navigation.target.add(delta);
         orbitCamera.position.add(delta);
@@ -217,8 +225,9 @@
   $('time').addEventListener('input', event => seek(event.target.value));
   $('close').addEventListener('click', () => switchView(false));
   $('orbit').addEventListener('click', () => switchView(true));
-  $('focusEarth').addEventListener('click', () => resetOrbit(!following));
-  $('resetOrbit').addEventListener('click', () => resetOrbit(false));
+  $('focusEarth').addEventListener('click', () => resetOrbit(true));
+  $('focusSun').addEventListener('click', () => resetOrbit(false));
+  $('resetOrbit').addEventListener('click', () => resetOrbit(centerOnEarth));
   $('spring').addEventListener('click', () => seek(ep.peaks[0]));
   $('autumn').addEventListener('click', () => seek(ep.peaks[1]));
   window.addEventListener('keydown', event => {

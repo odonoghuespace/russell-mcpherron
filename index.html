@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="viewer.css">
   <script defer src="vendor/lucide.min.js"></script>
   <script defer src="ephemeris.js"></script>
-  <script defer src="viewer.js?v=2"></script>
+  <script defer src="viewer.js?v=3"></script>
 </head>
 <body>
   <header>
@@ -31,7 +31,10 @@
         <li class="imf">[B<sub>Y</sub>]<sub>GSEQ</sub> direction</li>
       </ul>
       <div id="orbitTools" class="orbit-tools" hidden>
-        <button id="focusEarth" type="button" aria-label="Follow Earth" title="Follow Earth" aria-pressed="false"><i data-lucide="locate-fixed"></i></button>
+        <div class="orbit-center" role="group" aria-label="Orbit center">
+          <button id="focusEarth" type="button" aria-pressed="true">Earth</button>
+          <button id="focusSun" type="button" aria-pressed="false">Sun</button>
+        </div>
         <button id="resetOrbit" type="button" aria-label="Reset orbit view" title="Reset orbit view"><i data-lucide="rotate-ccw"></i></button>
       </div>
     </section>
@@ -42,7 +45,7 @@
         <div class="months" aria-hidden="true"><span>Jan</span><span>Apr</span><span>Jul</span><span>Oct</span><span>Jan</span></div>
       </div>
       <label class="sr-only" for="speed">Playback speed</label>
-      <select id="speed" title="Playback speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      <select id="speed" title="Playback speed"><option value=".25">0.25×</option><option value=".5" selected>0.5×</option><option value="1">1×</option></select>
     </div>
     <nav class="jumps" aria-label="Peak rotation">
       <button id="spring">Spring peak</button><button id="autumn">Autumn peak</button>

@@ -24,6 +24,8 @@ button[aria-pressed="true"] { background: #26483d; border-color: #74bf9e; }
 .spin { color: #5bbcff; }.mag { color: #ff739f; }.imf { color: #73eeb0; }
 .orbit-tools { position: absolute; z-index: 1; right: 16px; bottom: 14px; display: flex; gap: 8px; }
 .orbit-tools button { display: grid; place-items: center; width: 40px; height: 36px; padding: 0; }
+.orbit-center { display: flex; gap: 4px; }
+.orbit-center button { width: 61px; }
 .orbit-tools svg { width: 17px; height: 17px; }
 #stage[data-orbit="true"] canvas { cursor: grab; touch-action: none; }
 #stage[data-orbit="true"] canvas:active { cursor: grabbing; }
