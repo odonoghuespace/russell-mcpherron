@@ -7,7 +7,7 @@
     $('status').textContent = message;
     if (error) console.error(error);
   }
-  if (!earthData || !saturnData) {
+  if (!earthData?.utc_slots || !saturnData) {
     showError('The orbital data did not load. Try refreshing this page.');
     return;
   }
@@ -200,11 +200,16 @@
     }
     active.updateProjectionMatrix();
     const day = ep.days[frame];
-    const date = formatted(day) + ' UTC';
-    $('date').dateTime = day;
+    const hour = saturn ? '' : String(ep.utc_slots[frame] * 3).padStart(2, '0') + ':00';
+    const date = formatted(day) + (hour ? ' ' + hour : '') + ' UTC';
+    $('date').dateTime = hour ? day + 'T' + hour + 'Z' : day;
+    $('date').title = hour ? 'Start of the current three-hour UTC bin' : '';
     $('date').textContent = date;
-    $('angle').textContent = (saturn ? ep.tilt[frame].toFixed(1) :
-      ep.daily_tilt[day].map(value => value.toFixed(1)).join('–')) + '°';
+    const angles = saturn ? [ep.tilt[frame]] : ep.daily_tilt[day];
+    $('angle').textContent = angles.map(value => value.toFixed(1)).join('–') + '°';
+    // Projection of the transverse field along magnetic south, if the polarity favors it.
+    $('southward').textContent = angles.map(value =>
+      Math.round(100 * Math.sin(THREE.MathUtils.degToRad(value))) + '%').join('–');
     $('time').value = frame;
     $('time').setAttribute('aria-valuetext', date);
     renderer.render(scene, active);
@@ -298,7 +303,7 @@
     magAxis.visible = !saturn;
     $('magLabel').hidden = saturn;
     $('spinLabel').textContent = saturn ? 'Spin and magnetic axis' : 'Earth rotation';
-    $('angleLabel').textContent = saturn ? 'Frame rotation |γ| (Saturn)' : 'GSEQ–GSM rotation |γ|';
+    $('angleLabel').textContent = saturn ? 'Frame rotation |γ| (Saturn)' : 'Daily GSEQ–GSM rotation |γ|';
     $('subject').textContent = name.toUpperCase() + ' / SOLAR WIND';
     $('earth').setAttribute('aria-pressed', String(!saturn));
     $('saturn').setAttribute('aria-pressed', String(saturn));
