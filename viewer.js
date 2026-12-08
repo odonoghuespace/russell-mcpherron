@@ -110,7 +110,8 @@
   orient(sunAxis, solar);
   const offset = trace([v([0, 0, 0]), v([0, 0, 0])], colors.sun);
   offset.frustumCulled = false;
-  const orbitPath = trace([], 0x66899e);
+  const orbitPath = trace([], 0xffffff);
+  orbitPath.material.vertexColors = true;
   overview.add(sun, sunAxis, offset, orbitPath);
   scene.add(overview);
   const faintOrbit = trace([], 0x273640);
@@ -119,6 +120,28 @@
   faintOrbit.renderOrder = -1;
   scene.add(faintOrbit);
   const overviewDir = v([0, -142, 225]).normalize();
+  // Samples of the Cividis color map from low to high.
+  const cividis = ['#00224e', '#1a386f', '#46516c', '#666970', '#878578',
+    '#a89d74', '#cbb76a', '#edd15a', '#fee838'];
+  $('scaleColors').style.background = 'linear-gradient(to right, ' + cividis.join(',') + ')';
+  const palette = cividis.map(value => new THREE.Color(value));
+  const seasons = [
+    ['springEquinox', 'N. spring equinox', 'Spring equinox'],
+    ['summerSolstice', 'N. summer solstice', 'Summer solstice'],
+    ['autumnEquinox', 'N. autumn equinox', 'Autumn equinox'],
+    ['winterSolstice', 'N. winter solstice', 'Winter solstice'],
+  ].map(([id, label, short]) => {
+    const badge = document.createElement('button');
+    badge.type = 'button';
+    badge.textContent = short;
+    badge.className = 'season-marker';
+    $('seasonMarkers').append(badge);
+    const event = { id, label, badge, index: 0 };
+    badge.addEventListener('click', () => seek(event.index));
+    $(id).addEventListener('click', () => seek(event.index));
+    return event;
+  });
+  let least = 0, most = 0;
 
   let frame = earthData.peaks[0], playing = false, isOrbit = false, dirty = true;
   let playHead = frame, previousTime = performance.now();
@@ -150,6 +173,61 @@
   const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
   function formatted(day) {
     return day.slice(8) + '-' + months[Number(day.slice(5, 7))-1] + '-' + day.slice(0, 4);
+  }
+  function setOrbitAnnotations(spin) {
+    const declination = orbit.map(pos => -pos.clone().normalize().dot(spin));
+    const clock = ep.days.map((day, index) =>
+      90 + (saturn ? ep.tilt[index] : ep.daily_tilt[day][1]));
+    function extremum(values, direction) {
+      return values.reduce((best, value, i) =>
+        direction * value > direction * values[best] ? i : best, 0);
+    }
+    // The northern equinoxes are the northbound/southbound zero crossings.
+    for (let i = 1; i <= last; i++) {
+      const before = declination[i-1], after = declination[i];
+      const nearest = Math.abs(before) < Math.abs(after) ? i-1 : i;
+      if (before < 0 && after >= 0) seasons[0].index = nearest;
+      if (before > 0 && after <= 0) seasons[2].index = nearest;
+    }
+    seasons[1].index = extremum(declination, 1);
+    seasons[3].index = extremum(declination, -1);
+    for (const event of seasons) {
+      const date = formatted(ep.days[event.index]);
+      event.badge.title = $(event.id).title = event.label + ' · ' + date;
+      event.point = orbit[event.index].clone().multiplyScalar(1.09);
+    }
+    least = extremum(clock, -1);
+    most = extremum(clock, 1);
+    $('least').title = $('most').title = saturn ? 'Geometry only: favorable clock angle' :
+      'Geometry only: daily peak favorable clock angle';
+    const rgb = new Float32Array(clock.length*3);
+    for (const [i, angle] of clock.entries()) {
+      const t = THREE.MathUtils.clamp((angle-90)/90, 0, 1) * (palette.length-1);
+      const j = Math.min(palette.length-2, Math.floor(t));
+      palette[j].clone().lerp(palette[j+1], t-j).toArray(rgb, i*3);
+    }
+    orbitPath.geometry.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+    $('scaleTitle').textContent = saturn ? 'Favorable clock angle' : 'Daily peak favorable clock angle';
+  }
+  function placeSeasonBadges(width, height) {
+    const reserved = [...stage.querySelectorAll('.readout, .legend, .orbit-tools')]
+      .map(node => node.getBoundingClientRect());
+    const bounds = stage.getBoundingClientRect();
+    for (const { badge, point } of seasons) {
+      const p = point.clone().project(orbitCamera);
+      const anchorX = (p.x+1)*width/2, y = (1-p.y)*height/2;
+      badge.hidden = !(p.z > -1 && p.z < 1 && anchorX > 0 && anchorX < width && y > 15 && y < height-15);
+      if (badge.hidden) continue;
+      const margin = badge.offsetWidth/2 + 4;
+      const x = THREE.MathUtils.clamp(anchorX, margin, width-margin);
+      badge.style.left = x + 'px';
+      badge.style.top = y + 'px';
+      const box = badge.getBoundingClientRect();
+      badge.hidden = box.left < bounds.left || box.right > bounds.right ||
+        reserved.some(other => box.left < other.right && box.right > other.left &&
+          box.top < other.bottom && box.bottom > other.top);
+      if (!badge.hidden) reserved.push(box);
+    }
   }
   function render() {
     const width = stage.clientWidth, height = stage.clientHeight, aspect = width/height;
@@ -212,6 +290,7 @@
     $('time').value = frame;
     $('time').setAttribute('aria-valuetext', date);
     renderer.render(scene, active);
+    if (isOrbit) placeSeasonBadges(width, height);
   }
   function togglePlay(value = !playing) {
     playing = value;
@@ -233,6 +312,8 @@
     navigation.enabled = value;
     renderer.domElement.style.touchAction = value ? 'none' : 'auto';
     $('orbitTools').hidden = !value;
+    $('orbitScale').hidden = !value;
+    $('seasonMarkers').hidden = !value;
     $('close').setAttribute('aria-pressed', String(!value));
     $('orbit').setAttribute('aria-pressed', String(value));
     dirty = true;
@@ -246,8 +327,8 @@
   $('focusEarth').addEventListener('click', () => resetOrbit(true));
   $('focusSun').addEventListener('click', () => resetOrbit(false));
   $('resetOrbit').addEventListener('click', () => resetOrbit(centerOnEarth));
-  $('spring').addEventListener('click', () => seek(ep.peaks[0]));
-  $('autumn').addEventListener('click', () => seek(ep.peaks[1]));
+  $('least').addEventListener('click', () => seek(least));
+  $('most').addEventListener('click', () => seek(most));
   window.addEventListener('keydown', event => {
     if (event.code === 'Space' && event.target === document.body) {
       event.preventDefault();
@@ -294,6 +375,7 @@
     }
     const name = saturn ? 'Saturn' : 'Earth';
     const spin = v(ep.spin).normalize();
+    setOrbitAnnotations(spin);
     orient(spinAxis, spin);
     orient(saturnRings, spin);
     globeBase.setFromUnitVectors(z, spin);
@@ -311,8 +393,6 @@
     $('focusEarth').setAttribute('aria-label', 'Center on ' + name);
     $('time').max = last;
     $('time').setAttribute('aria-label', name + ' orbital date');
-    $('spring').textContent = saturn ? 'First peak' : 'Spring peak';
-    $('autumn').textContent = saturn ? 'Second peak' : 'Autumn peak';
     for (const [index, tick] of [...$('ticks').children].entries()) {
       const day = ep.days[Math.round(index * last / 4)];
       tick.textContent = saturn ? day.slice(0, 4) : months[Number(day.slice(5,7))-1];

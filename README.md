@@ -33,6 +33,12 @@ In Orbit view, drag to rotate around the selected Earth or Sun, and scroll or
 pinch to zoom. The default is Earth, which stays centered as it moves. Reset
 restores the selected object's starting camera angle and zoom.
 
+Orbit colors use the same Cividis scale (90° to 180°) for both planets. Earth
+uses each UTC day's peak favorable clock angle; Saturn uses the current sampled
+angle. The Least/Most favorable jumps use the same metric. The four northern
+season jumps use crossings and extrema of the Sun's planetocentric declination
+in the model. The labels are also clickable in the Sun-centered orbit overview.
+
 See [Lockwood et al., Figure 1](https://doi.org/10.1029/2025JA034732),
 [JPL's DE440 ephemeris](https://ssd.jpl.nasa.gov/planets/eph_export.html)
 and [NOAA's WMM2025 geomagnetic poles](https://www.ncei.noaa.gov/products/wandering-geomagnetic-poles).
