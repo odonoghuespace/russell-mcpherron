@@ -1,14 +1,18 @@
 /* Astronomy vectors are in heliocentric ECLIPJ2000, with north along +Z. */
-(() => {
+(async () => {
   'use strict';
   const $ = id => document.getElementById(id);
   const ep = window.RM_EPHEMERIS;
-  let renderer;
+  let renderer, THREE, OrbitControls;
   try {
-    if (!window.THREE || !ep) throw Error('Could not load the viewer assets.');
+    if (!ep) throw Error('Could not load the ephemeris.');
+    [THREE, { OrbitControls }] = await Promise.all([
+      import('three'),
+      import('https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/controls/OrbitControls.js'),
+    ]);
     renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   } catch (err) {
-    $('status').textContent = window.THREE && ep ? 'WebGL is unavailable in this browser.' : err.message;
+    $('status').textContent = 'The 3D viewer could not load. Check your connection and WebGL support.';
     return;
   }
   const v = xyz => new THREE.Vector3(...xyz);
@@ -22,12 +26,14 @@
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x080b10);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 600);
+  const orbitCamera = camera.clone();
   camera.up.copy(z);
+  orbitCamera.up.copy(z);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.domElement.setAttribute('aria-label', 'Sun–Earth geometry in three dimensions');
   stage.prepend(renderer.domElement);
 
-  const colors = { spin: 0x5bbcff, mag: 0xff739f, gsm: 0xc1a2ff, imf: 0x73eeb0, sun: 0xffbe55 };
+  const colors = { spin: 0x5bbcff, mag: 0xff739f, imf: 0x73eeb0, sun: 0xffbe55 };
   const mesh = (geometry, color) => new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color }));
   function trace(points, color, cyclic = false) {
     const shape = new THREE.BufferGeometry().setFromPoints(points);
@@ -68,61 +74,90 @@
   const planet = new THREE.Group();
   const spinAxis = axis(1.48, .017, colors.spin);
   const magAxis = axis(1.25, .016, colors.mag);
-  const gsmAxis = axis(1.69, .011, colors.gsm);
   const imfAxis = axis(1.52, .016, colors.imf, true);
   spinAxis.add(rim(.76, colors.spin));
   magAxis.add(rim(.93, colors.mag));
   orient(spinAxis, spin);
-  planet.add(globe, spinAxis, magAxis, gsmAxis, imfAxis);
+  planet.add(globe, spinAxis, magAxis, imfAxis);
   scene.add(planet);
 
   const overview = new THREE.Group();
   const sun = mesh(new THREE.SphereGeometry(2.5, 40, 24), colors.sun);
-  const marker = mesh(new THREE.SphereGeometry(1.1, 32, 20), 0x60bafa);
   const sunAxis = axis(10, .13, colors.sun);
   sunAxis.add(rim(60, 0x916b38), rim(11, colors.sun));
   orient(sunAxis, solar);
   const offset = trace([v([0, 0, 0]), v([0, 0, 0])], colors.sun);
   offset.frustumCulled = false;
-  overview.add(sun, marker, sunAxis, offset, trace(orbit, 0x66899e));
+  overview.add(sun, sunAxis, offset, trace(orbit, 0x66899e));
   scene.add(overview);
   const overviewDir = v([0, -142, 225]).normalize();
 
   let frame = ep.peaks[0], playing = false, isOrbit = false, dirty = true;
   let playHead = frame, previousTime = performance.now();
+  let following = false, followedFrame = frame;
+  let renderWidth = 0, renderHeight = 0;
+  const navigation = new OrbitControls(orbitCamera, renderer.domElement);
+  navigation.mouseButtons.LEFT = THREE.MOUSE.PAN;
+  navigation.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
+  navigation.touches.ONE = THREE.TOUCH.PAN;
+  navigation.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+  navigation.minZoom = .6;
+  navigation.maxZoom = 28;
+  navigation.enabled = false;
+  renderer.domElement.style.touchAction = 'auto';
+  navigation.addEventListener('change', () => { dirty = true; });
+  function resetOrbit(follow) {
+    following = follow;
+    followedFrame = frame;
+    navigation.target.copy(follow ? orbit[frame] : v([0, 0, 0]));
+    orbitCamera.position.copy(navigation.target).addScaledVector(overviewDir, 266);
+    orbitCamera.zoom = follow ? 8 : 1;
+    orbitCamera.updateProjectionMatrix();
+    navigation.update();
+    $('focusEarth').setAttribute('aria-pressed', String(follow));
+    dirty = true;
+  }
+  resetOrbit(false);
   const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
   function formatted(day) {
     return day.slice(8) + '-' + months[Number(day.slice(5, 7))-1] + '-' + day.slice(0, 4);
   }
   function render() {
     const width = stage.clientWidth, height = stage.clientHeight, aspect = width/height;
-    renderer.setSize(width, height, false);
+    if (width !== renderWidth || height !== renderHeight) {
+      renderer.setSize(width, height, false);
+      renderWidth = width;
+      renderHeight = height;
+    }
     const pos = orbit[frame];
     const sunward = pos.clone().normalize().negate();
     planet.position.copy(pos);
     globe.quaternion.copy(globeBase).multiply(new THREE.Quaternion().setFromAxisAngle(z, ep.greenwich[frame]));
     orient(magAxis, v(ep.mag[frame]).normalize());
-    orient(gsmAxis, v(ep.gsm[frame]).normalize());
     orient(imfAxis, v(ep.gseq_y[frame]).normalize());
     overview.visible = isOrbit;
-    planet.visible = !isOrbit;
-    $('legend').hidden = isOrbit;
+    planet.scale.setScalar(isOrbit ? 3.5 : 1);
     $('latitudeRow').hidden = !isOrbit;
     const tall = aspect < 1.25;
     const viewHeight = isOrbit ? Math.max(120, 142/aspect) : Math.max(tall ? 5.4 : 4.1, 3.85/aspect);
-    camera.left = -viewHeight*aspect/2;
-    camera.right = -camera.left;
-    camera.top = viewHeight/2;
-    camera.bottom = -camera.top;
+    const active = isOrbit ? orbitCamera : camera;
+    active.left = -viewHeight*aspect/2;
+    active.right = -active.left;
+    active.top = viewHeight/2;
+    active.bottom = -active.top;
     if (isOrbit) {
       const ground = pos.clone().addScaledVector(solar, -pos.dot(solar));
       const coords = offset.geometry.attributes.position;
       coords.setXYZ(0, pos.x, pos.y, pos.z);
       coords.setXYZ(1, ground.x, ground.y, ground.z);
       coords.needsUpdate = true;
-      marker.position.copy(pos);
-      camera.position.copy(overviewDir).multiplyScalar(266);
-      camera.lookAt(0, 0, 0);
+      if (following && followedFrame !== frame) {
+        const delta = pos.clone().sub(orbit[followedFrame]);
+        navigation.target.add(delta);
+        orbitCamera.position.add(delta);
+        followedFrame = frame;
+        navigation.update();
+      }
       const latitude = THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(pos.clone().normalize().dot(solar), -1, 1)));
       $('latitude').textContent = (latitude >= 0 ? '+' : '') + latitude.toFixed(2) + '°';
     } else {
@@ -130,7 +165,7 @@
       camera.position.copy(center).addScaledVector(sunward, 8);
       camera.lookAt(center);
     }
-    camera.updateProjectionMatrix();
+    active.updateProjectionMatrix();
     const day = ep.days[frame];
     const date = formatted(day) + ' UTC';
     $('date').dateTime = day;
@@ -138,7 +173,7 @@
     $('angle').textContent = ep.daily_tilt[day].map(value => value.toFixed(1)).join('–') + '°';
     $('time').value = frame;
     $('time').setAttribute('aria-valuetext', date);
-    renderer.render(scene, camera);
+    renderer.render(scene, active);
   }
   function togglePlay(value = !playing) {
     playing = value;
@@ -156,6 +191,10 @@
   }
   function switchView(value) {
     isOrbit = value;
+    stage.dataset.orbit = String(value);
+    navigation.enabled = value;
+    renderer.domElement.style.touchAction = value ? 'none' : 'auto';
+    $('orbitTools').hidden = !value;
     $('close').setAttribute('aria-pressed', String(!value));
     $('orbit').setAttribute('aria-pressed', String(value));
     dirty = true;
@@ -165,6 +204,8 @@
   $('time').addEventListener('input', event => seek(event.target.value));
   $('close').addEventListener('click', () => switchView(false));
   $('orbit').addEventListener('click', () => switchView(true));
+  $('focusEarth').addEventListener('click', () => resetOrbit(!following));
+  $('resetOrbit').addEventListener('click', () => resetOrbit(false));
   $('spring').addEventListener('click', () => seek(ep.peaks[0]));
   $('autumn').addEventListener('click', () => seek(ep.peaks[1]));
   window.addEventListener('keydown', event => {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Russell–McPherron Effect</title>
   <link rel="stylesheet" href="viewer.css">
-  <script defer src="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js"></script>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js"}}</script>
   <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <script defer src="ephemeris.js"></script>
   <script defer src="viewer.js"></script>
@@ -29,9 +29,12 @@
       <ul class="legend" id="legend">
         <li class="spin">Earth rotation</li>
         <li class="mag">Geomagnetic north</li>
-        <li class="gsm">GSM north</li>
         <li class="imf">[B<sub>Y</sub>]<sub>GSEQ</sub> direction</li>
       </ul>
+      <div id="orbitTools" class="orbit-tools" hidden>
+        <button id="focusEarth" type="button" aria-label="Follow Earth" title="Follow Earth" aria-pressed="false"><i data-lucide="locate-fixed"></i></button>
+        <button id="resetOrbit" type="button" aria-label="Reset orbit view" title="Reset orbit view"><i data-lucide="rotate-ccw"></i></button>
+      </div>
     </section>
     <div class="controls">
       <button id="play" class="icon" aria-label="Play" title="Play"><i data-lucide="play"></i></button>
