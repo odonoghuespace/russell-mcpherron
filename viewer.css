@@ -32,6 +32,9 @@ button[aria-pressed="true"] { background: #26483d; border-color: #74bf9e; }
 .legend { top: 14px; right: max(20px, calc((100% - 1250px) / 2)); padding: 0; margin: 0; list-style: none; font-size: 13px; line-height: 1.85; }
 .legend li::before { content: ''; display: inline-block; width: 13px; height: 2px; background: currentColor; margin: 0 8px 4px 0; }
 .spin { color: #5bbcff; }.mag { color: #ff739f; }.imf { color: #73eeb0; }
+.spiral { color: #a0b1bd; }
+.polarity-options { align-items: center; }
+.spiral-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
 .orbit-tools { position: absolute; z-index: 1; right: 16px; bottom: 14px; display: flex; gap: 8px; }
 .orbit-tools button { display: grid; place-items: center; width: 40px; height: 36px; padding: 0; }
 .orbit-center { display: flex; gap: 4px; }

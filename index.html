@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Russell–McPherron Effect</title>
-  <link rel="stylesheet" href="viewer.css?v=10">
+  <link rel="stylesheet" href="viewer.css?v=11">
   <script defer src="vendor/lucide.min.js"></script>
-  <script defer src="ephemeris.js?v=5"></script>
-  <script defer src="saturn-ephemeris.js"></script>
-  <script defer src="viewer.js?v=10"></script>
+  <script defer src="ephemeris.js?v=11"></script>
+  <script defer src="saturn-ephemeris.js?v=11"></script>
+  <script defer src="viewer.js?v=11"></script>
 </head>
 <body>
   <header>
@@ -28,18 +28,19 @@
       <div class="readout">
         <time id="date"></time>
         <div class="metric" title="Clock angle for the idealized IMF polarity that gives a southward projection. 0° is magnetic north, 90° is sideways, and 180° is magnetic south.">
-          <span id="clockLabel">IMF clock angle θ<sub id="clockFrame">GSM</sub> (favorable polarity)</span>
+          <span id="clockLabel">IMF clock angle θ<sub id="clockFrame">GSM</sub> <span id="polarityNote">(best case)</span></span>
           <strong id="clockAngle"></strong>
         </div>
         <div class="metric geometry-note" title="The clock angle describes orientation, not the rate of reconnection.">180° = most favourable orientation</div>
         <div class="metric"><span id="angleLabel">GSEQ–GSM rotation |γ|</span> <strong id="angle"></strong></div>
-        <div class="metric geometry-note" title="For the favourable IMF polarity.">Larger |γ| = more favourable</div>
+        <div class="metric geometry-note" id="gammaNote" title="For the favourable IMF polarity.">Larger |γ| = more favourable</div>
         <div id="latitudeRow" class="metric" hidden>Heliographic latitude <strong id="latitude"></strong></div>
       </div>
       <ul class="legend" id="legend">
         <li class="spin" id="spinLabel">Earth rotation</li>
         <li class="mag" id="magLabel">Geomagnetic north</li>
-        <li class="imf">[B<sub>Y</sub>]<sub>GSEQ</sub> direction</li>
+        <li class="imf"><span id="transverseLabel">[B<sub>Y</sub>]<sub>GSEQ</sub> direction</span><span id="parkerLabel" hidden>Parker spiral IMF</span></li>
+        <li class="spiral" id="spiralLabel" hidden>Parker spiral</li>
       </ul>
       <div id="seasonMarkers" class="season-markers" hidden aria-label="Orbital event markers">
         <svg id="seasonLeaders" class="season-leaders" aria-hidden="true"></svg>
@@ -56,8 +57,14 @@
       <span id="scaleTitle">Daily peak favorable clock angle</span>
       <div class="scale-ramp">
         <div id="scaleColors"></div>
-        <div class="months"><span>90°</span><span>120°</span><span>150°</span><span>180°</span></div>
+        <div class="months" id="scaleTicks"><span>90°</span><span>120°</span><span>150°</span><span>180°</span></div>
       </div>
+    </div>
+    <div class="jumps polarity-options" role="group" aria-label="IMF polarity">
+      <button type="button" id="best" aria-pressed="true">Best case</button>
+      <button type="button" id="away" aria-pressed="false" title="Field points away from the Sun">Away (+B<sub>Y</sub>)</button>
+      <button type="button" id="toward" aria-pressed="false" title="Field points toward the Sun">Toward (−B<sub>Y</sub>)</button>
+      <label class="spiral-toggle"><input id="spiralToggle" type="checkbox" checked> Parker spiral</label>
     </div>
     <div class="controls">
       <button id="play" class="icon" aria-label="Play" title="Play"><i data-lucide="play"></i></button>
@@ -84,6 +91,7 @@
       <a href="https://ssd.jpl.nasa.gov/planets/eph_export.html">JPL DE440 ephemeris</a>
       <a href="https://www.ncei.noaa.gov/products/wandering-geomagnetic-poles">NOAA WMM2025</a>
       <a href="https://doi.org/10.1016/j.icarus.2019.113541">Cao et al. (Cassini dipole)</a>
+      <a href="https://doi.org/10.1029/2008JA013083">Jackman et al. (Parker spiral)</a>
     </div>
     <div class="credits">
       <strong>Image credits</strong>

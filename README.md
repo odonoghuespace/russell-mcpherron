@@ -8,11 +8,16 @@ licenses, are served from `vendor/`; no third-party CDN requests are needed.
 
 The daily Earth readout is the range of the magnitude of the GSEQ–GSM frame
 rotation, |γ|, evaluated over each UTC day. The timestamp is the start of the
-current three-hour UTC bin. The headline IMF clock angle uses the favorable
-polarity of the idealized transverse field: θ = 90° + |γ|. The opposite
-polarity would give 90° − |γ|. Both angles use the same daily range for Earth
-and the current sampled geometry for Saturn. Neither actual IMF polarity nor
-magnetic field strength is prescribed. The geomagnetic axis comes from the
+current three-hour UTC bin. Best case keeps the polarity-independent
+θ = 90° + |γ| readout. Away and Toward model fixed sectors rather than
+observed IMF polarity. Their clock angles are measured from the local
+dayside dipole field, which is northward at Earth and southward at Saturn.
+The daily ranges use signed projections before taking the extrema.
+The optional Parker guide is an idealized field line through the selected
+planet for 400 km/s radial wind and a fixed solar rotation rate. Its winding
+does not change with polarity; the full field arrow reverses. The baseline
+double-headed arrow shows only the transverse direction.
+The geomagnetic axis comes from the
 WMM2025 centered dipole; Earth
 positions use JPL DE440s. The solar pole is the IAU J2000 direction. The overview
 shows signed heliographic latitude. Planet and Sun sizes are schematic.
@@ -33,8 +38,9 @@ In Orbit view, drag to rotate around the selected Earth or Sun, and scroll or
 pinch to zoom. The default is Earth, which stays centered as it moves. Reset
 restores the selected object's starting camera angle and zoom.
 
-Orbit colors use the same blue–pale–gold scale (90° to 180°) for both planets. Earth
-uses each UTC day's peak favorable clock angle; Saturn uses the current sampled
+Orbit colors use the same blue–pale–gold scale for both planets (90° to 180°
+for Best case, 0° to 180° for a fixed polarity). Earth
+uses each UTC day's peak clock angle; Saturn uses the current sampled
 angle. The Least/Most favorable orbit markers and jumps use the same metric. The four northern
 season jumps use crossings and extrema of the Sun's planetocentric declination
 in the model. The labels are also clickable in the Sun-centered orbit overview.

@@ -7,7 +7,7 @@
     $('status').textContent = message;
     if (error) console.error(error);
   }
-  if (!earthData?.utc_slots || !saturnData) {
+  if (!earthData?.utc_slots || !earthData.daily_signed_tilt || !saturnData?.signed_tilt) {
     showError('The orbital data did not load. Try refreshing this page.');
     return;
   }
@@ -31,7 +31,7 @@
   const v = xyz => new THREE.Vector3(...xyz);
   const z = v([0, 0, 1]);
   const solar = v(earthData.solar).normalize();
-  let ep = earthData, saturn = false;
+  let ep = earthData, saturn = false, polarity = 0;
   let orbit, last;
   const globeBase = new THREE.Quaternion();
   const stage = $('stage');
@@ -91,9 +91,10 @@
   const spinAxis = axis(1.48, .017, colors.spin);
   const magAxis = axis(1.25, .016, colors.mag);
   const imfAxis = axis(1.52, .016, colors.imf, true);
+  const parkerArrow = axis(1.52, .016, colors.imf);
   spinAxis.add(rim(.76, colors.spin));
   magAxis.add(rim(.93, colors.mag));
-  planet.add(globe, spinAxis, magAxis, imfAxis);
+  planet.add(globe, spinAxis, magAxis, imfAxis, parkerArrow);
   const saturnRings = new THREE.Group();
   for (const [inner, outer, color] of [
     [74658, 91975, 0x786654], [91975, 117580, 0xb6a48a],
@@ -115,6 +116,12 @@
   const offset = trace([v([0, 0, 0]), v([0, 0, 0])], colors.sun);
   offset.frustumCulled = false;
   overview.add(sun, sunAxis, offset);
+  const spiral = trace([v([0, 0, 0]), v([0, 0, 0])], 0x94a9ba);
+  spiral.material.transparent = true;
+  spiral.material.opacity = .40;
+  spiral.material.depthWrite = false;
+  scene.add(spiral);
+  let spiralFrame = -1;
   scene.add(overview);
   const faintOrbit = trace([], 0x273640);
   // Draw before the opaque globe so the edge-on path never crosses its face.
@@ -123,9 +130,7 @@
   scene.add(faintOrbit);
   const overviewDir = v([0, -142, 225]).normalize();
   // Give the modeled 90–126° range more contrast, retaining the 180° reference.
-  const ramp = [[90, '#339bff'], [108, '#e4eced'], [127, '#ffbf38'], [180, '#ff9825']];
-  $('scaleColors').style.background = 'linear-gradient(to right, ' + ramp.map(
-    ([angle, color]) => color + ' ' + ((angle-90)/.9) + '%').join(',') + ')';
+  const ramp = [[0, '#1d426d'], [90, '#339bff'], [108, '#e4eced'], [127, '#ffbf38'], [180, '#ff9825']];
   const palette = ramp.map(([, color]) => new THREE.Color(color));
   function orbitColor(angle) {
     const upper = ramp.findIndex(([stop], index) => index > 0 && angle <= stop);
@@ -133,7 +138,7 @@
     const t = THREE.MathUtils.inverseLerp(ramp[j][0], ramp[j+1][0], angle);
     return '#' + palette[j].clone().lerp(palette[j+1], t).getHexString();
   }
-  const strokeColors = Array.from({length: 181}, (_, i) => orbitColor(90+i/2));
+  const strokeColors = Array.from({length: 361}, (_, i) => orbitColor(i/2));
   let orbitSegments = [];
   const events = [
     ['springEquinox', 'N. spring equinox', 'Spring equinox'],
@@ -190,10 +195,58 @@
   function formatted(day) {
     return day.slice(8) + '-' + months[Number(day.slice(5, 7))-1] + '-' + day.slice(0, 4);
   }
+  function clockAngles(index) {
+    const day = ep.days[index];
+    if (polarity === 0) {
+      return (saturn ? [ep.tilt[index]] : ep.daily_tilt[day]).map(a => 90+a);
+    }
+    // Earth and Saturn have opposite dayside dipole-field directions.
+    const signed = saturn ? [ep.signed_tilt[index]] : ep.daily_signed_tilt[day];
+    return signed.map(a => 90 - polarity*(saturn ? -1 : 1)*a).sort((a,b) => a-b);
+  }
+  function updateScale() {
+    const ticks = polarity === 0 ? [90, 120, 150, 180] : [0, 60, 120, 180];
+    const low = ticks[0];
+    $('scaleColors').style.background = 'linear-gradient(to right, ' + ramp.filter(
+      ([angle]) => angle >= low).map(([angle, color]) =>
+        color + ' ' + ((angle-low)*100/(180-low)) + '%').join(',') + ')';
+    [...$('scaleTicks').children].forEach((node, i) => { node.textContent = ticks[i] + '°'; });
+  }
+  function updateSpiral(pos, outward, yDirection) {
+    spiral.visible = $('spiralToggle').checked;
+    const au = v(ep.orbit[frame]).length();
+    const scale = pos.length()/au;
+    // Parker spiral with constant radial wind at 400 km/s. The azimuthal
+    // winding includes the cosine of heliographic latitude.
+    const cosLatitude = solar.clone().cross(outward).length();
+    const phasePerAU = 2.865e-6 * 149597870.7 / 400;
+    const winding = phasePerAU * cosLatitude;
+    if (spiral.visible && spiralFrame !== frame) {
+      const points = [];
+      const latitudeSin = outward.dot(solar);
+      const planeRadial = outward.clone().addScaledVector(solar,-latitudeSin);
+      for (let i = 0; i <= 240; i++) {
+        const radius = i <= 200 ? THREE.MathUtils.lerp(.04,au,i/200) :
+          THREE.MathUtils.lerp(au,au*1.2,(i-200)/40);
+        const phase = (radius-au)*phasePerAU;
+        const direction = planeRadial.clone().multiplyScalar(Math.cos(phase)).addScaledVector(
+          yDirection,cosLatitude*Math.sin(phase)).addScaledVector(solar,latitudeSin);
+        points.push(direction.multiplyScalar(radius*scale));
+      }
+      spiral.geometry.dispose();
+      spiral.geometry = new THREE.BufferGeometry().setFromPoints(points);
+      spiralFrame = frame;
+    }
+    imfAxis.visible = polarity === 0;
+    parkerArrow.visible = polarity !== 0;
+    if (polarity) {
+      orient(parkerArrow, outward.clone().addScaledVector(yDirection, winding*au)
+        .normalize().multiplyScalar(polarity));
+    }
+  }
   function setOrbitAnnotations(spin) {
     const declination = orbit.map(pos => -pos.clone().normalize().dot(spin));
-    const clock = ep.days.map((day, index) =>
-      90 + (saturn ? ep.tilt[index] : ep.daily_tilt[day][1]));
+    const clock = ep.days.map((_, index) => clockAngles(index).at(-1));
     function extremum(values, direction) {
       return values.reduce((best, value, i) =>
         direction * value > direction * values[best] ? i : best, 0);
@@ -220,9 +273,10 @@
     orbitSegments = [];
     for (let start = 0; start < last; start += 3) {
       const end = Math.min(last, start+3);
-      orbitSegments.push({ start, end, color: Math.round(clock[start]+clock[end]-180) });
+      orbitSegments.push({ start, end, color: Math.round(clock[start]+clock[end]) });
     }
-    $('scaleTitle').textContent = saturn ? 'Favorable clock angle' : 'Daily peak favorable clock angle';
+    $('scaleTitle').textContent = (saturn ? '' : 'Daily peak ') +
+      (polarity === 0 ? 'best-case clock angle' : 'clock angle · ' + (polarity > 0 ? 'Away' : 'Toward'));
   }
   function drawOrbitGuide(width, height) {
     ink.clearRect(0, 0, width, height);
@@ -330,7 +384,9 @@
       globe.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(z, ep.greenwich[frame]));
       orient(magAxis, v(ep.mag[frame]).normalize());
     }
-    orient(imfAxis, v(ep.gseq_y[frame]).normalize());
+    const yDirection = v(ep.gseq_y[frame]).normalize();
+    orient(imfAxis, yDirection);
+    updateSpiral(pos, sunward.clone().negate(), yDirection);
     overview.visible = isOrbit;
     faintOrbit.visible = !isOrbit;
     planet.scale.setScalar(isOrbit ? 3.5 : 1);
@@ -371,8 +427,7 @@
     $('date').textContent = date;
     const angles = saturn ? [ep.tilt[frame]] : ep.daily_tilt[day];
     $('angle').textContent = angles.map(value => value.toFixed(1)).join('–') + '°';
-    // Use the polarity of the idealized transverse IMF that projects southward.
-    $('clockAngle').textContent = angles.map(value => (90 + value).toFixed(1)).join('–') + '°';
+    $('clockAngle').textContent = clockAngles(frame).map(value => value.toFixed(1)).join('–') + '°';
     $('time').value = frame;
     $('time').setAttribute('aria-valuetext', date);
     renderer.render(scene, active);
@@ -414,6 +469,26 @@
   $('time').addEventListener('input', event => seek(event.target.value));
   $('close').addEventListener('click', () => switchView(false));
   $('orbit').addEventListener('click', () => switchView(true));
+  function setPolarity(value) {
+    polarity = value;
+    $('best').setAttribute('aria-pressed', String(value === 0));
+    $('away').setAttribute('aria-pressed', String(value === 1));
+    $('toward').setAttribute('aria-pressed', String(value === -1));
+    $('polarityNote').textContent = value === 0 ? '(best case)' : value > 0 ? '(away)' : '(toward)';
+    $('transverseLabel').hidden = value !== 0;
+    $('parkerLabel').hidden = value === 0;
+    $('gammaNote').hidden = value !== 0;
+    updateScale();
+    setOrbitAnnotations(v(ep.spin).normalize());
+    dirty = true;
+  }
+  $('best').addEventListener('click', () => setPolarity(0));
+  $('away').addEventListener('click', () => setPolarity(1));
+  $('toward').addEventListener('click', () => setPolarity(-1));
+  $('spiralToggle').addEventListener('change', () => {
+    $('spiralLabel').hidden = !$('spiralToggle').checked;
+    dirty = true;
+  });
   $('focusEarth').addEventListener('click', () => resetOrbit(true));
   $('focusSun').addEventListener('click', () => resetOrbit(false));
   $('resetOrbit').addEventListener('click', () => resetOrbit(centerOnEarth));
@@ -455,6 +530,7 @@
   function selectPlanet(useSaturn) {
     saturn = useSaturn;
     ep = saturn ? saturnData : earthData;
+    spiralFrame = -1;
     orbit = ep.orbit.map(p => v(p).multiplyScalar(ep.scale ?? 60));
     last = orbit.length - 1;
     faintOrbit.geometry.dispose();
@@ -471,6 +547,9 @@
     $('magLabel').hidden = saturn;
     $('spinLabel').textContent = saturn ? 'Spin and magnetic axis' : 'Earth rotation';
     $('clockFrame').hidden = saturn;
+    $('clockLabel').parentElement.title = saturn
+      ? 'Referenced to Saturn’s modeled local dayside field, which points southward. 180° means the fields oppose.'
+      : 'Referenced to Earth’s modeled local dayside field, which points northward. 180° means the fields oppose.';
     $('angleLabel').textContent = saturn ? 'Frame rotation |γ| (Saturn)' : 'Daily GSEQ–GSM rotation |γ|';
     $('subject').textContent = name.toUpperCase() + ' / SOLAR WIND';
     $('earth').setAttribute('aria-pressed', String(!saturn));
@@ -489,6 +568,8 @@
   }
   $('status').hidden = true;
   orbitInk.hidden = true;
+  $('spiralLabel').hidden = !$('spiralToggle').checked;
+  updateScale();
   selectPlanet(false);
   requestAnimationFrame(update);
 })();
