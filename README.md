@@ -13,9 +13,10 @@ current three-hour UTC bin. Best case keeps the polarity-independent
 observed IMF polarity. Their clock angles are measured from the local
 dayside dipole field, which is northward at Earth and southward at Saturn.
 The daily ranges use signed projections before taking the extrema.
-The optional Parker guide is an idealized field line through the selected
-planet for 400 km/s radial wind and a fixed solar rotation rate. Its winding
-does not change with polarity; the full field arrow reverses. The baseline
+The optional Parker guides are twelve idealized field lines spaced around the
+Sun at the planet's heliographic latitude, with the one passing through the
+planet highlighted. They use 400 km/s radial wind and a fixed solar rotation
+rate. Their winding does not change with polarity; the full field arrow reverses. The baseline
 double-headed arrow shows only the transverse direction.
 The geomagnetic axis comes from the
 WMM2025 centered dipole; Earth

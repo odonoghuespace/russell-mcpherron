@@ -8,7 +8,7 @@
   <script defer src="vendor/lucide.min.js"></script>
   <script defer src="ephemeris.js?v=11"></script>
   <script defer src="saturn-ephemeris.js?v=11"></script>
-  <script defer src="viewer.js?v=11"></script>
+  <script defer src="viewer.js?v=12"></script>
 </head>
 <body>
   <header>
@@ -40,7 +40,7 @@
         <li class="spin" id="spinLabel">Earth rotation</li>
         <li class="mag" id="magLabel">Geomagnetic north</li>
         <li class="imf"><span id="transverseLabel">[B<sub>Y</sub>]<sub>GSEQ</sub> direction</span><span id="parkerLabel" hidden>Parker spiral IMF</span></li>
-        <li class="spiral" id="spiralLabel" hidden>Parker spiral</li>
+        <li class="spiral" id="spiralLabel" hidden>Parker spirals</li>
       </ul>
       <div id="seasonMarkers" class="season-markers" hidden aria-label="Orbital event markers">
         <svg id="seasonLeaders" class="season-leaders" aria-hidden="true"></svg>
@@ -64,7 +64,7 @@
       <button type="button" id="best" aria-pressed="true">Best case</button>
       <button type="button" id="away" aria-pressed="false" title="Field points away from the Sun">Away (+B<sub>Y</sub>)</button>
       <button type="button" id="toward" aria-pressed="false" title="Field points toward the Sun">Toward (−B<sub>Y</sub>)</button>
-      <label class="spiral-toggle"><input id="spiralToggle" type="checkbox" checked> Parker spiral</label>
+      <label class="spiral-toggle"><input id="spiralToggle" type="checkbox" checked> Parker spirals</label>
     </div>
     <div class="controls">
       <button id="play" class="icon" aria-label="Play" title="Play"><i data-lucide="play"></i></button>

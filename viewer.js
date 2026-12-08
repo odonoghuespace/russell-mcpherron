@@ -120,7 +120,18 @@
   spiral.material.transparent = true;
   spiral.material.opacity = .40;
   spiral.material.depthWrite = false;
-  scene.add(spiral);
+  const spiralFamily = new THREE.Group();
+  const backgroundSpiral = spiral.material.clone();
+  backgroundSpiral.opacity = .19;
+  const spirals = [spiral];
+  const spiralCount = 12;
+  for (let i = 1; i < spiralCount; i++) {
+    const line = new THREE.Line(spiral.geometry, backgroundSpiral);
+    line.quaternion.setFromAxisAngle(solar, 2*Math.PI*i/spiralCount);
+    spirals.push(line);
+  }
+  spiralFamily.add(...spirals);
+  scene.add(spiralFamily);
   let spiralFrame = -1;
   scene.add(overview);
   const faintOrbit = trace([], 0x273640);
@@ -213,7 +224,7 @@
     [...$('scaleTicks').children].forEach((node, i) => { node.textContent = ticks[i] + '°'; });
   }
   function updateSpiral(pos, outward, yDirection) {
-    spiral.visible = $('spiralToggle').checked;
+    spiralFamily.visible = $('spiralToggle').checked;
     const au = v(ep.orbit[frame]).length();
     const scale = pos.length()/au;
     // Parker spiral with constant radial wind at 400 km/s. The azimuthal
@@ -221,7 +232,7 @@
     const cosLatitude = solar.clone().cross(outward).length();
     const phasePerAU = 2.865e-6 * 149597870.7 / 400;
     const winding = phasePerAU * cosLatitude;
-    if (spiral.visible && spiralFrame !== frame) {
+    if (spiralFamily.visible && spiralFrame !== frame) {
       const points = [];
       const latitudeSin = outward.dot(solar);
       const planeRadial = outward.clone().addScaledVector(solar,-latitudeSin);
@@ -233,8 +244,10 @@
           yDirection,cosLatitude*Math.sin(phase)).addScaledVector(solar,latitudeSin);
         points.push(direction.multiplyScalar(radius*scale));
       }
-      spiral.geometry.dispose();
-      spiral.geometry = new THREE.BufferGeometry().setFromPoints(points);
+      const previousGeometry = spiral.geometry;
+      const geometry = new THREE.BufferGeometry().setFromPoints(points);
+      for (const line of spirals) line.geometry = geometry;
+      previousGeometry.dispose();
       spiralFrame = frame;
     }
     imfAxis.visible = polarity === 0;
