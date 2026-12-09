@@ -8,7 +8,7 @@
   <script defer src="vendor/lucide.min.js"></script>
   <script defer src="ephemeris.js?v=11"></script>
   <script defer src="saturn-ephemeris.js?v=11"></script>
-  <script defer src="viewer.js?v=14"></script>
+  <script defer src="viewer.js?v=15"></script>
 </head>
 <body>
   <header>
@@ -68,10 +68,10 @@
         <button type="button" id="toward" aria-pressed="false" title="Field points toward the Sun">Toward (−B<sub>Y</sub>)</button>
         <label class="spiral-toggle"><input id="spiralToggle" type="checkbox" checked> Parker spirals</label>
       </div>
-      <div class="metric-options" role="group" aria-label="Orbit scoring">
+      <div class="metric-options" role="group" aria-label="Orbit colour and readout">
         <button type="button" id="score-angle" aria-pressed="true" title="Colour the orbit by the IMF clock angle">Clock angle</button>
         <button type="button" id="score-original" aria-pressed="false" title="Original Russell&ndash;McPherron model: count only the southward component at Earth">Original R&ndash;M</button>
-        <button type="button" id="score-lockwood" aria-pressed="false" title="Lockwood et al.: smoothly weight the clock angle by sin&#8308;(&theta;/2)">Lockwood sin&#8308;</button>
+        <button type="button" id="score-lockwood" aria-pressed="false" title="Lockwood et al.: IMF orientation factor sin&#8308;(&theta;/2)">Lockwood sin&#8308;</button>
       </div>
     </div>
     <div class="controls">
@@ -96,9 +96,10 @@
   </main>
   <footer>
     <details class="coupling-info">
-      <summary>How the coupling scores work</summary>
-      <p><strong>Original R&ndash;M:</strong> Count only the part of the incoming field that points south at Earth. A sideways or northward field scores zero. <strong>Lockwood sin&#8308;:</strong> Halve the clock angle, take its sine, then raise it to the fourth power. That gives 0 at 0&deg;, 0.25 at 90&deg;, and 1 at 180&deg;, for the same transverse field strength. Both scores are divided by that strength, so they show orientation alone, not a measured reconnection rate.</p>
-      <p>A 90&deg; clock angle describes the incoming field, not the field at every point on the magnetic boundary. The fields bend around Earth, and their opposing components can reconnect even without a southward incoming field. At Saturn both scores are illustrative analogues, referenced to its oppositely directed dayside field.</p>
+      <summary>What the orientation factor means</summary>
+      <p><strong>Original R&ndash;M:</strong> The southward IMF fraction is the southward component <i>B</i><sub>S</sub> divided by the transverse field strength <i>B</i><sub>YZ</sub>. It is zero for a sideways or northward incoming field.</p>
+      <p><strong>Lockwood et al.:</strong> The IMF orientation factor is sin&#8308;(&theta;/2). It weights the direction of the incoming field: 0 at 0&deg;, 0.25 at 90&deg;, and 1 at 180&deg;. Multiply the factor by <i>B</i><sub>YZ</sub> to get the effective IMF <i>B</i><sub>G</sub> in Eq. 2. A factor of 0.25 does not mean that a quarter of the field points south or reconnects.</p>
+      <p>The incoming clock angle is not the local angle at the magnetopause. As the field drapes around Earth, local angles vary and reconnection can occur even without a southward incoming component. Neither readout is a measured reconnection rate. Saturn's values are illustrative analogues referenced to its oppositely directed dayside field.</p>
     </details>
     <div class="credits">
       <strong>Scientific sources</strong>

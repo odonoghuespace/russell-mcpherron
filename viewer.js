@@ -327,7 +327,8 @@
       const isClock = clockEvents.includes(event);
       let title = polarity !== 0 && isClock ? event.label.slice(0, -2) : event.label;
       if (isClock) {
-        if (scoreMode !== 'angle') title = title.replace('Clock-angle', 'Score');
+        if (scoreMode === 'original') title = title.replace('Clock-angle', 'Fraction');
+        if (scoreMode === 'lockwood') title = title.replace('Clock-angle', 'Factor');
         $(event.id).textContent = title;
         event.badge.textContent = title.split(' ').slice(1).join(' ').replace(/^./, s => s.toUpperCase());
       }
@@ -335,7 +336,7 @@
         ? (saturn ? ' · ' : ' · daily peak ') + formatMetric(scores[event.index])
         : '';
       const tied = event === trough1 && polarity !== 0 && scoreMode === 'original' &&
-        scores[event.index] === 0 ? ' (first zero-score date)' : '';
+        scores[event.index] === 0 ? ' (first date with zero opposing fraction)' : '';
       event.badge.title = $(event.id).title = title + ' · ' + date + metric + tied;
       event.point = orbit[event.index];
     }
@@ -346,13 +347,17 @@
       orbitSegments.push({ end, color: Math.round(180*(scores[start]+scores[end])/scale) });
     }
     const metricLabel = scoreMode === 'angle' ? 'clock angle' :
-      scoreMode === 'original' ? 'Original R–M score' : 'Lockwood sin⁴ score';
-    $('scaleTitle').textContent = (saturn ? '' : 'Daily peak ') +
-      metricLabel + (saturn && scoreMode !== 'angle' ? ' (analogue)' : '') +
+      scoreMode === 'original' ? (saturn ? 'opposing IMF fraction' : 'southward IMF fraction')
+        : 'IMF orientation factor';
+    const capitalizedLabel = metricLabel[0].toUpperCase() + metricLabel.slice(1);
+    $('scaleTitle').textContent = (saturn ? capitalizedLabel : 'Daily peak ' + metricLabel) +
+      (saturn && scoreMode !== 'angle' ? ' (analogue)' : '') +
       ' · ' + (polarity === 0 ? 'Best case' : polarity > 0 ? 'Away' : 'Toward');
     $('scoreRow').hidden = scoreMode === 'angle';
-    $('scoreLabel').textContent = saturn ? metricLabel + ' (analogue)' : 'Daily ' + metricLabel;
-    $('scoreRow').title = 'Unitless orientation score at fixed transverse field strength. ' +
+    $('scoreLabel').textContent = saturn ? capitalizedLabel + ' (analogue)' : 'Daily ' + metricLabel;
+    $('scoreRow').title = (scoreMode === 'original'
+      ? 'Opposing component divided by the transverse field strength. '
+      : 'sin⁴(θ/2), the unitless angular weighting in Lockwood et al., Eq. 2. ') +
       (saturn ? 'Illustrative Saturn analogue, not a calibrated coupling model.' : 'Range over this UTC day.');
   }
   function drawOrbitGuide(width, height) {
