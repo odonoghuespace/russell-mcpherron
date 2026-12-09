@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Russell–McPherron Effect</title>
-  <link rel="stylesheet" href="viewer.css?v=11">
+  <link rel="stylesheet" href="viewer.css?v=12">
   <script defer src="vendor/lucide.min.js"></script>
   <script defer src="ephemeris.js?v=11"></script>
   <script defer src="saturn-ephemeris.js?v=11"></script>
-  <script defer src="viewer.js?v=13"></script>
+  <script defer src="viewer.js?v=14"></script>
 </head>
 <body>
   <header>
@@ -32,6 +32,7 @@
           <strong id="clockAngle"></strong>
         </div>
         <div class="metric geometry-note" title="The clock angle describes orientation, not the rate of reconnection.">180° = most favourable orientation</div>
+        <div id="scoreRow" class="metric" hidden><span id="scoreLabel"></span> <strong id="couplingScore"></strong></div>
         <div class="metric"><span id="angleLabel">GSEQ–GSM rotation |γ|</span> <strong id="angle"></strong></div>
         <div class="metric geometry-note" id="gammaNote" title="For the favourable IMF polarity.">Larger |γ| = more favourable</div>
         <div id="latitudeRow" class="metric" hidden>Heliographic latitude <strong id="latitude"></strong></div>
@@ -60,11 +61,18 @@
         <div class="months" id="scaleTicks"><span>90°</span><span>120°</span><span>150°</span><span>180°</span></div>
       </div>
     </div>
-    <div class="jumps polarity-options" role="group" aria-label="IMF polarity">
-      <button type="button" id="best" aria-pressed="true">Best case</button>
-      <button type="button" id="away" aria-pressed="false" title="Field points away from the Sun">Away (+B<sub>Y</sub>)</button>
-      <button type="button" id="toward" aria-pressed="false" title="Field points toward the Sun">Toward (−B<sub>Y</sub>)</button>
-      <label class="spiral-toggle"><input id="spiralToggle" type="checkbox" checked> Parker spirals</label>
+    <div class="jumps scoring-controls">
+      <div class="polarity-options" role="group" aria-label="IMF polarity">
+        <button type="button" id="best" aria-pressed="true">Best case</button>
+        <button type="button" id="away" aria-pressed="false" title="Field points away from the Sun">Away (+B<sub>Y</sub>)</button>
+        <button type="button" id="toward" aria-pressed="false" title="Field points toward the Sun">Toward (−B<sub>Y</sub>)</button>
+        <label class="spiral-toggle"><input id="spiralToggle" type="checkbox" checked> Parker spirals</label>
+      </div>
+      <div class="metric-options" role="group" aria-label="Orbit scoring">
+        <button type="button" id="score-angle" aria-pressed="true" title="Colour the orbit by the IMF clock angle">Clock angle</button>
+        <button type="button" id="score-original" aria-pressed="false" title="Original Russell&ndash;McPherron model: count only the southward component at Earth">Original R&ndash;M</button>
+        <button type="button" id="score-lockwood" aria-pressed="false" title="Lockwood et al.: smoothly weight the clock angle by sin&#8308;(&theta;/2)">Lockwood sin&#8308;</button>
+      </div>
     </div>
     <div class="controls">
       <button id="play" class="icon" aria-label="Play" title="Play"><i data-lucide="play"></i></button>
@@ -87,9 +95,16 @@
     </nav>
   </main>
   <footer>
+    <details class="coupling-info">
+      <summary>How the coupling scores work</summary>
+      <p><strong>Original R&ndash;M:</strong> Count only the part of the incoming field that points south at Earth. A sideways or northward field scores zero. <strong>Lockwood sin&#8308;:</strong> Halve the clock angle, take its sine, then raise it to the fourth power. That gives 0 at 0&deg;, 0.25 at 90&deg;, and 1 at 180&deg;, for the same transverse field strength. Both scores are divided by that strength, so they show orientation alone, not a measured reconnection rate.</p>
+      <p>A 90&deg; clock angle describes the incoming field, not the field at every point on the magnetic boundary. The fields bend around Earth, and their opposing components can reconnect even without a southward incoming field. At Saturn both scores are illustrative analogues, referenced to its oppositely directed dayside field.</p>
+    </details>
     <div class="credits">
       <strong>Scientific sources</strong>
-      <a href="https://doi.org/10.1029/2025JA034732">Lockwood et al. (R–M geometry)</a>
+      <a href="https://doi.org/10.1029/ja078i001p00092">Russell &amp; McPherron (original model)</a>
+      <a href="https://doi.org/10.1029/2025JA034732">Lockwood et al. (geometry and sin&#8308;)</a>
+      <a href="https://doi.org/10.1002/2015JA021464">Component reconnection observations</a>
       <a href="https://ssd.jpl.nasa.gov/planets/eph_export.html">JPL DE440 ephemeris</a>
       <a href="https://www.ncei.noaa.gov/products/wandering-geomagnetic-poles">NOAA WMM2025</a>
       <a href="https://doi.org/10.1016/j.icarus.2019.113541">Cao et al. (Cassini dipole)</a>

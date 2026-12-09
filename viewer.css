@@ -33,7 +33,9 @@ button[aria-pressed="true"] { background: #26483d; border-color: #74bf9e; }
 .legend li::before { content: ''; display: inline-block; width: 13px; height: 2px; background: currentColor; margin: 0 8px 4px 0; }
 .spin { color: #5bbcff; }.mag { color: #ff739f; }.imf { color: #73eeb0; }
 .spiral { color: #a0b1bd; }
-.polarity-options { align-items: center; }
+.scoring-controls { gap: 8px 22px; padding-bottom: 3px; }
+.polarity-options, .metric-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.metric-options button { min-height: 32px; }
 .spiral-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
 .orbit-tools { position: absolute; z-index: 1; right: 16px; bottom: 14px; display: flex; gap: 8px; }
 .orbit-tools button { display: grid; place-items: center; width: 40px; height: 36px; padding: 0; }
@@ -55,6 +57,8 @@ footer { display: grid; gap: 7px; border-top: 1px solid #29313e; padding-block: 
 .credits strong { min-width: 112px; }
 .credit-note { margin: 0; color: #aab8c7; }
 footer a { color: #a0b9cd; }
+.coupling-info summary { cursor: pointer; }
+.coupling-info p { max-width: 75ch; margin: 8px 0; line-height: 1.5; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 600px) {
   h1 { font-size: 21px; }

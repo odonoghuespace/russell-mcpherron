@@ -31,7 +31,7 @@
   const v = xyz => new THREE.Vector3(...xyz);
   const z = v([0, 0, 1]);
   const solar = v(earthData.solar).normalize();
-  let ep = earthData, saturn = false, polarity = 0;
+  let ep = earthData, saturn = false, polarity = 0, scoreMode = 'angle';
   let orbit, last;
   const globeBase = new THREE.Quaternion();
   const stage = $('stage');
@@ -141,15 +141,19 @@
   scene.add(faintOrbit);
   const overviewDir = v([0, -142, 225]).normalize();
   // Give the modeled 90–126° range more contrast, retaining the 180° reference.
-  const ramp = [[0, '#1d426d'], [90, '#339bff'], [108, '#e4eced'], [127, '#ffbf38'], [180, '#ff9825']];
-  const palette = ramp.map(([, color]) => new THREE.Color(color));
-  function orbitColor(angle) {
-    const upper = ramp.findIndex(([stop], index) => index > 0 && angle <= stop);
-    const j = upper > 0 ? upper-1 : ramp.length-2;
-    const t = THREE.MathUtils.inverseLerp(ramp[j][0], ramp[j+1][0], angle);
-    return '#' + palette[j].clone().lerp(palette[j+1], t).getHexString();
+  const palette = ['#1d426d', '#339bff', '#e4eced', '#ffbf38', '#ff9825']
+    .map(color => new THREE.Color(color));
+  function makePalette(stops) {
+    return Array.from({length: 361}, (_, i) => {
+      const value = i/360;
+      const j = stops.findIndex((stop, k) => k > 0 && value <= stop) - 1;
+      const t = THREE.MathUtils.inverseLerp(stops[j], stops[j+1], value);
+      return '#' + palette[j].clone().lerp(palette[j+1], t).getHexString();
+    });
   }
-  const strokeColors = Array.from({length: 361}, (_, i) => orbitColor(i/2));
+  const angleColors = makePalette([0, 90/180, 108/180, 127/180, 1]);
+  const scoreColors = makePalette([0, .25, .45, .65, 1]);
+  let strokeColors = angleColors;
   let orbitSegments = [];
   const events = [
     ['springEquinox', 'N. spring equinox', 'Spring equinox'],
@@ -218,13 +222,29 @@
     const signed = saturn ? [ep.signed_tilt[index]] : ep.daily_signed_tilt[day];
     return signed.map(a => 90 - polarity*(saturn ? -1 : 1)*a).sort((a,b) => a-b);
   }
+  function metricValue(angle) {
+    const radians = THREE.MathUtils.degToRad(angle);
+    if (scoreMode === 'original') return angle <= 90 ? 0 : -Math.cos(radians);
+    if (scoreMode === 'lockwood') return Math.sin(radians/2)**4;
+    return angle;
+  }
+  function formatMetric(value) {
+    return scoreMode === 'angle' ? value.toFixed(1) + '°' : value.toFixed(3);
+  }
   function updateScale() {
-    const ticks = polarity === 0 ? [90, 120, 150, 180] : [0, 60, 120, 180];
-    const low = ticks[0];
-    $('scaleColors').style.background = 'linear-gradient(to right, ' + ramp.filter(
-      ([angle]) => angle >= low).map(([angle, color]) =>
-        color + ' ' + ((angle-low)*100/(180-low)) + '%').join(',') + ')';
-    [...$('scaleTicks').children].forEach((node, i) => { node.textContent = ticks[i] + '°'; });
+    const angle = scoreMode === 'angle';
+    const low = angle && polarity === 0 ? 180 : 0;
+    strokeColors = angle ? angleColors : scoreColors;
+    const stops = Array.from({length: 41}, (_, i) =>
+      strokeColors[Math.round(low + i*(360-low)/40)]);
+    $('scaleColors').style.background = 'linear-gradient(to right, ' + stops.join(',') + ')';
+    const ticks = angle ? (polarity === 0 ? [90, 120, 150, 180] : [0, 60, 120, 180])
+      : [0, .25, .5, .75, 1];
+    $('scaleTicks').replaceChildren(...ticks.map(tick => {
+      const node = document.createElement('span');
+      node.textContent = angle ? tick + '°' : String(tick);
+      return node;
+    }));
   }
   function updateSpiral(pos, outward, yDirection) {
     spiralFamily.visible = $('spiralToggle').checked;
@@ -262,7 +282,7 @@
   }
   function setOrbitAnnotations(spin) {
     const declination = orbit.map(pos => -pos.clone().normalize().dot(spin));
-    const clock = ep.days.map((_, index) => clockAngles(index).at(-1));
+    const scores = ep.days.map((_, index) => metricValue(clockAngles(index).at(-1)));
     function extremum(values, direction) {
       return values.reduce((best, value, i) =>
         direction * value > direction * values[best] ? i : best, 0);
@@ -285,12 +305,12 @@
       const [a, b] = [...ep.peaks].sort((l, r) => l-r);
       // Search each of the two arcs, including the one across the year boundary.
       function arcExtremum(start, end, sign) {
-        const count = clock.length;
+        const count = scores.length;
         const size = (end-start+count)%count;
         let best = start;
         for (let offset = 1; offset <= size; offset++) {
           const i = (start+offset)%count;
-          if (sign * clock[i] > sign * clock[best]) best = i;
+          if (sign * scores[i] > sign * scores[best]) best = i;
         }
         return best;
       }
@@ -298,31 +318,42 @@
       [trough1.index, trough2.index] = [l,r];
       [peak1.index, peak2.index] = [arcExtremum(l,r,1), arcExtremum(r,l,1)].sort((i,j) => i-j);
     } else {
-      peak1.index = extremum(clock, 1);
-      trough1.index = extremum(clock, -1);
+      peak1.index = extremum(scores, 1);
+      trough1.index = extremum(scores, -1);
     }
     for (const event of events) {
       if (event.disabled) continue;
       const date = formatted(ep.days[event.index]);
       const isClock = clockEvents.includes(event);
-      const title = polarity !== 0 && isClock ? event.label.slice(0, -2) : event.label;
+      let title = polarity !== 0 && isClock ? event.label.slice(0, -2) : event.label;
       if (isClock) {
+        if (scoreMode !== 'angle') title = title.replace('Clock-angle', 'Score');
         $(event.id).textContent = title;
-        event.badge.textContent = title.replace('Clock-angle ', '').replace(/^./, s => s.toUpperCase());
+        event.badge.textContent = title.split(' ').slice(1).join(' ').replace(/^./, s => s.toUpperCase());
       }
       const metric = isClock
-        ? (saturn ? ' · ' : ' · daily peak ') + clock[event.index].toFixed(1) + '°'
+        ? (saturn ? ' · ' : ' · daily peak ') + formatMetric(scores[event.index])
         : '';
-      event.badge.title = $(event.id).title = title + ' · ' + date + metric;
+      const tied = event === trough1 && polarity !== 0 && scoreMode === 'original' &&
+        scores[event.index] === 0 ? ' (first zero-score date)' : '';
+      event.badge.title = $(event.id).title = title + ' · ' + date + metric + tied;
       event.point = orbit[event.index];
     }
     orbitSegments = [];
+    const scale = scoreMode === 'angle' ? 180 : 1;
     for (let start = 0; start < last; start += 3) {
       const end = Math.min(last, start+3);
-      orbitSegments.push({ start, end, color: Math.round(clock[start]+clock[end]) });
+      orbitSegments.push({ end, color: Math.round(180*(scores[start]+scores[end])/scale) });
     }
+    const metricLabel = scoreMode === 'angle' ? 'clock angle' :
+      scoreMode === 'original' ? 'Original R–M score' : 'Lockwood sin⁴ score';
     $('scaleTitle').textContent = (saturn ? '' : 'Daily peak ') +
-      (polarity === 0 ? 'best-case clock angle' : 'clock angle · ' + (polarity > 0 ? 'Away' : 'Toward'));
+      metricLabel + (saturn && scoreMode !== 'angle' ? ' (analogue)' : '') +
+      ' · ' + (polarity === 0 ? 'Best case' : polarity > 0 ? 'Away' : 'Toward');
+    $('scoreRow').hidden = scoreMode === 'angle';
+    $('scoreLabel').textContent = saturn ? metricLabel + ' (analogue)' : 'Daily ' + metricLabel;
+    $('scoreRow').title = 'Unitless orientation score at fixed transverse field strength. ' +
+      (saturn ? 'Illustrative Saturn analogue, not a calibrated coupling model.' : 'Range over this UTC day.');
   }
   function drawOrbitGuide(width, height) {
     ink.clearRect(0, 0, width, height);
@@ -477,7 +508,11 @@
     $('date').textContent = date;
     const angles = saturn ? [ep.tilt[frame]] : ep.daily_tilt[day];
     $('angle').textContent = angles.map(value => value.toFixed(1)).join('–') + '°';
-    $('clockAngle').textContent = clockAngles(frame).map(value => value.toFixed(1)).join('–') + '°';
+    const clocks = clockAngles(frame);
+    $('clockAngle').textContent = clocks.map(value => value.toFixed(1)).join('–') + '°';
+    if (scoreMode !== 'angle') {
+      $('couplingScore').textContent = [...new Set(clocks.map(angle => formatMetric(metricValue(angle))))].join('–');
+    }
     $('time').value = frame;
     $('time').setAttribute('aria-valuetext', date);
     renderer.render(scene, active);
@@ -535,6 +570,17 @@
   $('best').addEventListener('click', () => setPolarity(0));
   $('away').addEventListener('click', () => setPolarity(1));
   $('toward').addEventListener('click', () => setPolarity(-1));
+  const scoreModes = ['angle', 'original', 'lockwood'];
+  for (const mode of scoreModes) {
+    $('score-' + mode).addEventListener('click', () => {
+      if (scoreMode === mode) return;
+      scoreMode = mode;
+      for (const option of scoreModes) $('score-' + option).setAttribute('aria-pressed', String(option === mode));
+      updateScale();
+      setOrbitAnnotations(v(ep.spin).normalize());
+      dirty = true;
+    });
+  }
   $('spiralToggle').addEventListener('change', () => {
     $('spiralLabel').hidden = !$('spiralToggle').checked;
     dirty = true;

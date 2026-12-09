@@ -39,11 +39,19 @@ In Orbit view, drag to rotate around the selected Earth or Sun, and scroll or
 pinch to zoom. The default is Earth, which stays centered as it moves. Reset
 restores the selected object's starting camera angle and zoom.
 
-Orbit colors use the same blue–pale–gold scale for both planets (90° to 180°
-for Best case, 0° to 180° for a fixed polarity). Earth
-uses each UTC day's peak clock angle; Saturn uses the current sampled
-angle. Best case marks two seasonal clock-angle peaks and two troughs. With
-one polarity selected, the peak and trough mark its highest and lowest angles.
+The scoring control changes the orbit colours, scale, and peak/trough jumps
+without changing the clock angles or field arrows. Clock angle uses 90° to
+180° for Best case and 0° to 180° for a fixed polarity. Original R–M uses
+`max(0, -cos(theta))` and Lockwood uses `sin(theta/2)^4` (Eq. 2).
+Both coupling modes divide out the transverse field strength, so 0 to 1 is
+an orientation score and not a measured rate. The Saturn versions are
+illustrative analogues referenced to its modeled dayside field.
+
+Earth shows the daily score range and colours the orbit by each UTC day's
+peak score; Saturn uses the current sampled score. Best case marks two
+seasonal peaks and two troughs. With one polarity selected, the jumps mark
+the highest and lowest scores; the Original R–M trough jumps to the first
+zero-score date if several are tied.
 The four northern
 season jumps use crossings and extrema of the Sun's planetocentric declination
 in the model. The labels are also clickable in the Sun-centered orbit overview.
