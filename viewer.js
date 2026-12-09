@@ -156,8 +156,10 @@
     ['summerSolstice', 'N. summer solstice', 'Summer solstice'],
     ['autumnEquinox', 'N. autumn equinox', 'Autumn equinox'],
     ['winterSolstice', 'N. winter solstice', 'Winter solstice'],
-    ['least', 'Least favorable geometry', 'Least favorable'],
-    ['most', 'Most favorable geometry', 'Most favorable'],
+    ['peak1', 'Clock-angle peak 1', 'Peak 1'],
+    ['trough1', 'Clock-angle trough 1', 'Trough 1'],
+    ['peak2', 'Clock-angle peak 2', 'Peak 2'],
+    ['trough2', 'Clock-angle trough 2', 'Trough 2'],
   ].map(([id, label, short]) => {
     const badge = document.createElement('button');
     badge.type = 'button';
@@ -173,7 +175,8 @@
     $(id).addEventListener('click', () => seek(event.index));
     return event;
   });
-  const [spring, summer, autumn, winter, least, most] = events;
+  const [spring, summer, autumn, winter, peak1, trough1, peak2, trough2] = events;
+  const clockEvents = [peak1, trough1, peak2, trough2];
 
   let frame = earthData.peaks[0], playing = false, isOrbit = false, dirty = true;
   let playHead = frame, previousTime = performance.now();
@@ -273,14 +276,44 @@
     }
     summer.index = extremum(declination, 1);
     winter.index = extremum(declination, -1);
-    least.index = extremum(clock, -1);
-    most.index = extremum(clock, 1);
+    for (const event of [peak2, trough2]) {
+      event.disabled = polarity !== 0;
+      $(event.id).hidden = event.disabled;
+      if (event.disabled) event.badge.hidden = true;
+    }
+    if (polarity === 0) {
+      const [a, b] = [...ep.peaks].sort((l, r) => l-r);
+      // Search each of the two arcs, including the one across the year boundary.
+      function arcExtremum(start, end, sign) {
+        const count = clock.length;
+        const size = (end-start+count)%count;
+        let best = start;
+        for (let offset = 1; offset <= size; offset++) {
+          const i = (start+offset)%count;
+          if (sign * clock[i] > sign * clock[best]) best = i;
+        }
+        return best;
+      }
+      const [l, r] = [arcExtremum(a,b,-1), arcExtremum(b,a,-1)].sort((i,j) => i-j);
+      [trough1.index, trough2.index] = [l,r];
+      [peak1.index, peak2.index] = [arcExtremum(l,r,1), arcExtremum(r,l,1)].sort((i,j) => i-j);
+    } else {
+      peak1.index = extremum(clock, 1);
+      trough1.index = extremum(clock, -1);
+    }
     for (const event of events) {
+      if (event.disabled) continue;
       const date = formatted(ep.days[event.index]);
-      const metric = event === least || event === most
+      const isClock = clockEvents.includes(event);
+      const title = polarity !== 0 && isClock ? event.label.slice(0, -2) : event.label;
+      if (isClock) {
+        $(event.id).textContent = title;
+        event.badge.textContent = title.replace('Clock-angle ', '').replace(/^./, s => s.toUpperCase());
+      }
+      const metric = isClock
         ? (saturn ? ' · ' : ' · daily peak ') + clock[event.index].toFixed(1) + '°'
         : '';
-      event.badge.title = $(event.id).title = event.label + ' · ' + date + metric;
+      event.badge.title = $(event.id).title = title + ' · ' + date + metric;
       event.point = orbit[event.index];
     }
     orbitSegments = [];
@@ -341,7 +374,11 @@
     const overlaps = (box, other) => box.left < other.right && box.right > other.left &&
       box.top < other.bottom && box.bottom > other.top;
     // Place the extrema first so nearby seasonal labels cannot crowd them out.
-    for (const { badge, point, leader, dot } of [least, most, spring, summer, autumn, winter]) {
+    for (const { badge, point, leader, dot, disabled } of [...clockEvents, ...events.slice(0,4)]) {
+      if (disabled) {
+        leader.style.display = dot.style.display = 'none';
+        continue;
+      }
       const [anchorX, anchorY, depth] = screen(point);
       badge.hidden = !(depth > -1 && depth < 1 && anchorX > 0 && anchorX < width &&
         anchorY > 0 && anchorY < height);

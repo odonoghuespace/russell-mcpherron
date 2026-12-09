@@ -42,7 +42,9 @@ restores the selected object's starting camera angle and zoom.
 Orbit colors use the same blue–pale–gold scale for both planets (90° to 180°
 for Best case, 0° to 180° for a fixed polarity). Earth
 uses each UTC day's peak clock angle; Saturn uses the current sampled
-angle. The Least/Most favorable orbit markers and jumps use the same metric. The four northern
+angle. Best case marks two seasonal clock-angle peaks and two troughs. With
+one polarity selected, the peak and trough mark its highest and lowest angles.
+The four northern
 season jumps use crossings and extrema of the Sun's planetocentric declination
 in the model. The labels are also clickable in the Sun-centered orbit overview.
 
