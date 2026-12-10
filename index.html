@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Russell–McPherron Effect</title>
-  <link rel="stylesheet" href="viewer.css?v=17">
+  <link rel="stylesheet" href="viewer.css?v=18">
   <script defer src="vendor/lucide.min.js"></script>
   <script defer src="ephemeris.js?v=11"></script>
   <script defer src="saturn-ephemeris.js?v=11"></script>
   <script defer src="ice-giant-ephemeris.js?v=2"></script>
-  <script defer src="viewer.js?v=20"></script>
+  <script defer src="timeline-plot.js?v=1"></script>
+  <script defer src="viewer.js?v=21"></script>
 </head>
 <body>
   <header>
@@ -26,6 +27,7 @@
     </div>
   </header>
   <main>
+    <div class="stage-wrap">
     <section id="stage" aria-label="Animated Earth and magnetic geometry">
       <p id="status" role="status">Loading orbital geometry…</p>
       <div class="readout">
@@ -44,6 +46,7 @@
       <ul class="legend" id="legend">
         <li class="spin" id="spinLabel">Earth rotation</li>
         <li class="mag" id="magLabel">Geomagnetic north</li>
+        <li class="field" id="fieldLabel" hidden></li>
         <li class="imf"><span id="transverseLabel">[B<sub>Y</sub>]<sub>GSEQ</sub> direction</span><span id="parkerLabel" hidden>Parker spiral IMF</span></li>
         <li class="spiral" id="spiralLabel" hidden>Parker spirals</li>
       </ul>
@@ -57,7 +60,13 @@
         </div>
         <button id="resetOrbit" type="button" aria-label="Reset orbit view" title="Reset orbit view"><i data-lucide="rotate-ccw"></i></button>
       </div>
+      <span id="magNorth" title="Dipole north on the side of the spin axis used by the model" hidden>N</span>
     </section>
+    <aside id="orientationPlot" aria-label="Orientation timeline" hidden>
+      <canvas id="orientationCanvas" role="img" aria-label="Orientation metric across the full orbit" title="Click the plot to jump to a date"></canvas>
+      <button id="savePlot" type="button" class="icon" aria-label="Save plot as PNG" title="Save plot as PNG"><i data-lucide="download" aria-hidden="true"></i></button>
+    </aside>
+    </div>
     <div id="orbitScale" class="orbit-scale" hidden>
       <span id="scaleTitle">Rotation mean: IMF orientation factor</span>
       <div class="scale-ramp">
@@ -71,6 +80,8 @@
         <button type="button" id="away" aria-pressed="false" title="Field points away from the Sun">Away (+B<sub>Y</sub>)</button>
         <button type="button" id="toward" aria-pressed="false" title="Field points toward the Sun">Toward (−B<sub>Y</sub>)</button>
         <label class="spiral-toggle"><input id="spiralToggle" type="checkbox" checked> Parker spirals</label>
+        <label class="spiral-toggle"><input id="fieldToggle" type="checkbox"> Magnetic field</label>
+        <label class="spiral-toggle"><input id="plotToggle" type="checkbox"> Timeline plot</label>
       </div>
       <div class="metric-options" role="group" aria-label="Orbit colour and readout">
         <button type="button" id="score-angle" aria-pressed="false" title="Colour the orbit by the IMF clock angle">Clock angle</button>
@@ -119,6 +130,7 @@
       <p>For every planet, <strong>Mean</strong> averages across a full spin, <strong>Max</strong> takes the single highest value, and <strong>Best half-rotation</strong> takes the highest average across any continuous half-spin. The orbit colours and jump dates use the selected summary; the spin range always covers the full rotation. These are geometry summaries, not predictions of heating.</p>
       <p><strong>Fixed phase</strong> compares the same chosen phase at every point in the orbit. At 0&deg;, the reference magnetic axis leans as close to the Sun as possible. <strong>Rotate</strong> animates that phase at the current orbital date. The pink arrow shows the selected direction; in the other modes, the pink circle traces the full sweep. Saturn's modeled dipole is aligned with its spin axis, so all four modes give the same result for a given orbital position and polarity.</p>
       <p>Each factor is evaluated before averaging, at a fixed orbit position. Away and Toward hold polarity fixed through the spin; Best case takes whichever polarity is more favourable at each phase.</p>
+      <p>Magnetic N marks the modeled north dipole axis, not a surface dip pole or a field-flow arrow. In a spin summary it shows a reference phase (Earth uses the displayed time); in Fixed phase it follows the slider. The field overlay traces published internal fields only, without solar-wind distortion or external currents.</p>
     </details>
     <div class="credits">
       <strong>Scientific sources</strong>
@@ -128,7 +140,11 @@
       <a href="https://doi.org/10.1002/2015JA021464">Component reconnection observations</a>
       <a href="https://ssd.jpl.nasa.gov/planets/eph_export.html">JPL DE440 ephemeris</a>
       <a href="https://www.ncei.noaa.gov/products/wandering-geomagnetic-poles">NOAA WMM2025</a>
+      <a href="https://www.ncei.noaa.gov/products/international-geomagnetic-reference-field">IGRF-14 internal field</a>
       <a href="https://doi.org/10.1016/j.icarus.2019.113541">Cao et al. (Cassini dipole)</a>
+      <a href="https://doi.org/10.1126/science.aat5434">Cassini 11 internal field</a>
+      <a href="https://doi.org/10.1029/JA092iA13p15329">Voyager Q3 internal field</a>
+      <a href="https://doi.org/10.1029/91JA01165">Voyager O8 internal field</a>
       <a href="https://doi.org/10.1029/95JE03437">Voyager ice giant fields</a>
       <a href="https://planetarynames.wr.usgs.gov/Page/Rings">Planetary ring radii</a>
       <a href="https://doi.org/10.1029/2008JA013083">Jackman et al. (Parker spiral)</a>

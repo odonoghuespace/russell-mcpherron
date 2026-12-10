@@ -66,6 +66,28 @@ In Orbit view, drag to rotate around the selected Earth or Sun, and scroll or
 pinch to zoom. By default the selected planet stays centered as it moves. Reset
 restores the selected object's starting camera angle and zoom.
 
+Magnetic N marks the north side of the modeled dipole axis, not a surface
+dip pole or the direction of field flow. In aggregate spin modes it shows a
+reference phase (Earth uses the displayed time); in Fixed phase it follows
+the slider. **Magnetic field** traces intrinsic spherical-harmonic models:
+[IGRF-14 (2025)](https://www.ncei.noaa.gov/products/international-geomagnetic-reference-field)
+for Earth, [Cassini 11](https://doi.org/10.1126/science.aat5434) for Saturn,
+[Q3](https://doi.org/10.1029/JA092iA13p15329) for Uranus (resolved terms through
+degree 2) and [O8](https://doi.org/10.1029/91JA01165) for Neptune (through
+degree 3). The Voyager models are shown in their native longitude systems,
+rotated to the displayed dipole azimuth rather than matched to a dated
+planetographic longitude. Streamlines stop near the surface or at 3.65 equatorial
+radii and do not include external currents, the magnetopause, or the magnetotail.
+The field overlay does not change the simplified geometry used for the coupling
+metric. To regenerate, run `python export_magnetic_fields.py <igrf14coeffs.txt>
+<libinternalfield/data/coeffs>` with the [official IAGA table](https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt)
+and [published giant-planet coefficients](https://github.com/mattkjames7/libinternalfield/tree/main/data/coeffs).
+
+**Timeline plot** displays the metric used for orbit colours over the full
+displayed date range. The dot follows the current date; click the trace to
+jump in time. The download control exports the plot and current marker to a
+1280 × 540 PNG.
+
 The orientation control changes the orbit colours, scale, and peak/trough jumps
 without changing the clock angles or field arrows. Clock angle uses 90° to
 180° for Best case and 0° to 180° for a fixed polarity. Original R–M shows

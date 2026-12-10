@@ -104,13 +104,17 @@
   globe.geometry.rotateX(Math.PI/2);
   const planet = new THREE.Group();
   const spinAxis = axis(1.48, .017, colors.spin);
-  const magAxis = axis(1.25, .016, colors.mag);
+  const northArrowLength = 1.23;
+  const magAxis = axis(northArrowLength, .016, colors.mag);
+  const fieldLines = new THREE.Group();
+  let fieldModels, fieldRequest;
+  const fieldObjects = new Map();
+  const northDirection = new THREE.Vector3();
   const dipoleSweep = new THREE.Group();
   const imfAxis = axis(1.52, .016, colors.imf, true);
   const parkerArrow = axis(1.52, .016, colors.imf);
   spinAxis.add(rim(.76, colors.spin));
-  magAxis.add(rim(.93, colors.mag));
-  planet.add(globe, spinAxis, magAxis, dipoleSweep, imfAxis, parkerArrow);
+  planet.add(globe, spinAxis, magAxis, dipoleSweep, fieldLines, imfAxis, parkerArrow);
   const saturnRings = new THREE.Group();
   for (const [inner, outer, color] of [
     [74658, 91975, 0x786654], [91975, 117580, 0xb6a48a],
@@ -180,7 +184,7 @@
   const angleColors = makePalette([0, 90/180, 108/180, 127/180, 1]);
   const scoreColors = makePalette([0, .25, .45, .65, 1]);
   let strokeColors = angleColors;
-  let orbitSegments = [];
+  let orbitSegments = [], orientationSeries = [], orientationLabel = '';
   const events = [
     ['springEquinox', 'N. spring equinox', 'Spring equinox'],
     ['summerSolstice', 'N. summer solstice', 'Summer solstice'],
@@ -396,7 +400,7 @@
       const values = new Float64Array(phaseCount);
       spinStats = spinProjections.map(projections => summarizeRotation(projections, values));
     }
-    const scores = spinStats.map((_, index) => spinMetric(index));
+    const scores = orientationSeries = spinStats.map((_, index) => spinMetric(index));
     function extremum(values, direction) {
       return values.reduce((best, value, i) =>
         Number.isFinite(value) && (!Number.isFinite(values[best]) ||
@@ -466,6 +470,7 @@
       scoreMode === 'original' ? (isEarth ? 'southward IMF fraction' : 'opposing IMF fraction')
         : 'IMF orientation factor';
     const capitalizedLabel = metricLabel[0].toUpperCase() + metricLabel.slice(1);
+    orientationLabel = capitalizedLabel + (!isEarth && scoreMode !== 'angle' ? ' (analogue)' : '');
     $('scaleTitle').textContent = rotationLabel() + ': ' + metricLabel +
       (!isEarth && scoreMode !== 'angle' ? ' (analogue)' : '') +
       ' · ' + (polarity === 0 ? 'Best case' : polarity > 0 ? 'Away' : 'Toward');
@@ -483,6 +488,45 @@
   function rotationLabel() {
     return rotationLabels[rotationMode] + (rotationMode === 'fixed' ? ' ' + spinPhase + '°' : '');
   }
+  const plotCanvas = $('orientationCanvas');
+  let plotBounds;
+  function paintTimeline(canvas, width, height, scale) {
+    const angle = scoreMode === 'angle';
+    const ticks = angle ? (polarity === 0 ? [90, 120, 150, 180] : [0, 60, 120, 180]) : [0, .25, .5, .75, 1];
+    const values = orientationSeries;
+    const date = $('date').textContent;
+    return window.drawOrientationTimeline(canvas, {
+      values, current: frame, width, height, ticks,
+      title: planets[selected].name + ' · ' + orientationLabel,
+      mode: rotationLabel() + ' · ' + (polarity === 0 ? 'Best case' : polarity > 0 ? 'Away' : 'Toward'),
+      readout: date + '  ·  ' + (Number.isFinite(values[frame]) ? formatMetric(values[frame]) : 'Undefined'),
+      day: index => isEarth ? formatted(ep.days[index]).slice(0,6) : ep.days[index].slice(0,4),
+      format: value => angle ? value + '°' : String(value),
+      color: value => strokeColors[Math.round(360*value/(angle ? 180 : 1))] ?? '#68717c',
+    }, scale);
+  }
+  function updateTimelinePlot() {
+    if ($('orientationPlot').hidden) return;
+    plotBounds = paintTimeline(plotCanvas, plotCanvas.clientWidth, plotCanvas.clientHeight,
+      Math.min(devicePixelRatio, 2));
+  }
+  $('plotToggle').addEventListener('change', () => {
+    $('orientationPlot').hidden = !$('plotToggle').checked;
+    dirty = true;
+  });
+  plotCanvas.addEventListener('click', event => {
+    if (!plotBounds) return;
+    const fraction = (event.offsetX-plotBounds.left)/(plotBounds.right-plotBounds.left);
+    seek(Math.round(fraction*last));
+  });
+  $('savePlot').addEventListener('click', () => {
+    const output = document.createElement('canvas');
+    paintTimeline(output, 640, 270, 2);
+    const a = document.createElement('a');
+    a.download = selected + '-orientation-' + ep.days[frame] + '.png';
+    a.href = output.toDataURL('image/png');
+    a.click();
+  });
   function drawOrbitGuide(width, height) {
     ink.clearRect(0, 0, width, height);
     const directions = new Map(), projected = new THREE.Vector3();
@@ -514,7 +558,8 @@
     }
   }
   function placeOrbitBadges(width, height) {
-    const reserved = [...stage.querySelectorAll('.readout, .legend, .orbit-tools')]
+    const reserved = [...stage.querySelectorAll('.readout, .legend, .orbit-tools, #magNorth'),
+      $('orientationPlot')]
       .map(node => node.getBoundingClientRect());
     const bounds = stage.getBoundingClientRect();
     function screen(point) {
@@ -574,6 +619,77 @@
       badge.hidden = !placed;
     }
   }
+  function updateMagneticScene(active, width, height) {
+    if (dipoleTilt === 0) {
+      northDirection.copy(spin);
+    } else if (isEarth && rotationMode !== 'fixed') {
+      northDirection.copy(v(ep.mag[frame])).normalize();
+    } else {
+      const phase = rotationMode === 'fixed' ? 2*Math.PI*spinPhase/phaseCount : 0;
+      dipoleDirection(frame, Math.cos(phase), Math.sin(phase), northDirection);
+    }
+    orient(magAxis, northDirection);
+    magAxis.scale.z = dipoleTilt === 0 ? 1.36 : 1;
+    const tip = northDirection.clone().multiplyScalar(planet.scale.x*(northArrowLength*magAxis.scale.z+.13))
+      .add(planet.position).project(active);
+    const marker = $('magNorth');
+    marker.hidden = Math.abs(tip.x) > .96 || Math.abs(tip.y) > .96 || Math.abs(tip.z) >= 1;
+    if (!marker.hidden) {
+      marker.style.left = (tip.x+1)*width/2 + 'px';
+      marker.style.top = (1-tip.y)*height/2 + 'px';
+    }
+    fieldLines.visible = $('fieldToggle').checked && fieldObjects.has(selected);
+    if (!fieldLines.visible) return;
+    const { pole, object } = fieldObjects.get(selected);
+    // Align model longitude with the displayed dipole azimuth. The Voyager
+    // Uranus model's +Z is the spin vector, opposite to IAU north.
+    fieldLines.quaternion.setFromUnitVectors(z, spin);
+    if (dipoleTilt > 0) {
+      const initial = pole.clone().setZ(0).normalize().applyQuaternion(fieldLines.quaternion);
+      const target = northDirection.clone().addScaledVector(spin, -northDirection.dot(spin)).normalize();
+      const longitude = Math.atan2(spin.dot(initial.clone().cross(target)), initial.dot(target));
+      fieldLines.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(spin, longitude));
+    }
+    for (const child of fieldLines.children) child.visible = child === object;
+  }
+  function syncFieldOverlay() {
+    const label = $('fieldLabel');
+    const enabled = $('fieldToggle').checked;
+    label.hidden = !enabled;
+    if (!enabled) { dirty = true; return; }
+    if (!fieldModels) {
+      label.textContent = 'Loading internal field';
+      fieldRequest ??= fetch('magnetic-fields.json?v=1').then(response => {
+        if (!response.ok) throw new Error('Magnetic field data unavailable');
+        return response.json();
+      }).then(data => {
+        fieldModels = data;
+        syncFieldOverlay();
+      }).catch(error => {
+        fieldRequest = null;
+        if ($('fieldToggle').checked) label.textContent = 'Field data unavailable';
+        console.warn(error);
+      });
+      return;
+    }
+    const model = fieldModels[selected];
+    label.textContent = model.name;
+    label.title = 'Traced internal field only; no magnetopause, external currents or magnetotail.';
+    if (!fieldObjects.has(selected)) {
+      const points = [];
+      for (const path of model.paths) {
+        for (let i = 1; i < path.length; i++) points.push(...path[i-1], ...path[i]);
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+      geometry.scale(.52, .52, .52);
+      const material = new THREE.LineBasicMaterial({ color: 0xe8a4f5, transparent: true, opacity: .50, depthWrite: false });
+      const object = new THREE.LineSegments(geometry, material);
+      fieldLines.add(object);
+      fieldObjects.set(selected, { pole: v(model.pole), object });
+    }
+    dirty = true;
+  }
   function render() {
     const width = stage.clientWidth, height = stage.clientHeight, aspect = width/height;
     if (width !== renderWidth || height !== renderHeight) {
@@ -595,7 +711,6 @@
     if (dipoleTilt > 0 && rotationMode === 'fixed') {
       const phase = 2*Math.PI*spinPhase/phaseCount;
       const direction = dipoleDirection(frame, Math.cos(phase), Math.sin(phase), new THREE.Vector3());
-      orient(magAxis, direction);
       if (isEarth) {
         // Keep Earth's texture and its geomagnetic pole in the same phase.
         const geographicMoment = v(ep.mag[frame]).addScaledVector(spin, -Math.cos(dipoleTilt)).normalize();
@@ -614,7 +729,8 @@
     planet.scale.setScalar(isOrbit ? 3.5 : 1);
     $('latitudeRow').hidden = !isOrbit;
     const tall = aspect < 1.25;
-    const viewHeight = isOrbit ? Math.max(137, 168/aspect) : Math.max(tall ? 5.4 : 4.1, 3.85/aspect);
+    const viewHeight = isOrbit ? Math.max(137, 168/aspect)
+      : Math.max(tall ? 5.4 : 4.1, ($('fieldToggle').checked ? 4.2 : 3.85)/aspect);
     const active = isOrbit ? orbitCamera : camera;
     active.left = -viewHeight*aspect/2;
     active.right = -active.left;
@@ -641,6 +757,8 @@
       camera.lookAt(center);
     }
     active.updateProjectionMatrix();
+    active.updateMatrixWorld();
+    updateMagneticScene(active, width, height);
     const day = ep.days[frame];
     const hour = isEarth ? String(ep.utc_slots[frame] * 3).padStart(2, '0') + ':00' : '';
     const date = formatted(day) + (hour ? ' ' + hour : '') + ' UTC';
@@ -669,6 +787,7 @@
       drawOrbitGuide(width, height);
       placeOrbitBadges(width, height);
     }
+    updateTimelinePlot();
   }
   function formatRange(range, format) {
     return [...new Set(range.map(format))].join('–');
@@ -790,17 +909,16 @@
     $('spinPhase').disabled = !tilted;
     $('rotate').disabled = !tilted;
     $('phaseValue').textContent = tilted ? spinPhase + '°' : 'Aligned';
-    magAxis.visible = tilted && fixed;
     dipoleSweep.visible = tilted && !fixed;
-    $('magLabel').hidden = !tilted;
-    $('magLabel').textContent = fixed ? (isEarth ? 'Geomagnetic north' : 'Magnetic dipole moment') : 'Dipole sweep';
-    $('magLabel').title = fixed ? 'Dipole direction at the selected phase.' :
-      'Range of directions traced by the tilted dipole moment in one rotation.';
+    $('magLabel').textContent = 'Magnetic north (N)';
+    $('magLabel').title = !tilted ? 'Aligned with the spin axis.' : fixed ? 'North dipole axis at the selected phase.' :
+      'North dipole axis at the reference phase; the pink sweep spans all phases.';
   }
   $('spiralToggle').addEventListener('change', () => {
     $('spiralLabel').hidden = !$('spiralToggle').checked;
     dirty = true;
   });
+  $('fieldToggle').addEventListener('change', syncFieldOverlay);
   $('focusEarth').addEventListener('click', () => resetOrbit(true));
   $('focusSun').addEventListener('click', () => resetOrbit(false));
   $('resetOrbit').addEventListener('click', () => resetOrbit(centerOnEarth));
@@ -902,6 +1020,7 @@
       if (rings.visible) orient(rings, north);
     }
     updateDipoleDisplay();
+    syncFieldOverlay();
     $('spinLabel').textContent = key === 'saturn' ? 'Spin and magnetic axis' : name + ' rotation';
     $('spinLabel').title = key === 'uranus' ? 'Angular momentum direction. Uranus rotates retrograde, so its IAU north is opposite this arrow.' : '';
     $('clockFrame').hidden = !isEarth;

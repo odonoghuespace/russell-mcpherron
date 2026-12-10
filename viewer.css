@@ -16,6 +16,12 @@ button[aria-pressed="true"] { background: #26483d; border-color: #74bf9e; }
 #stage { position: relative; height: clamp(385px, 65svh, 800px); background: #080b10; overflow: hidden; border-block: 1px solid #252d3a; }
 #stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 #stage .orbit-ink { pointer-events: none; }
+.stage-wrap { position: relative; }
+#magNorth { position: absolute; z-index: 1; pointer-events: none; transform: translate(-50%, -50%); padding: 1px 4px; border-radius: 4px; background: #16101b; color: #ffd1e3; font-size: 12px; font-weight: 750; }
+#orientationPlot { position: absolute; z-index: 2; right: 16px; bottom: 63px; width: min(400px, 36%); background: #111923; border: 1px solid #465467; border-radius: 6px; }
+#orientationCanvas { display: block; width: 100%; height: 196px; cursor: crosshair; }
+#savePlot { position: absolute; top: 6px; right: 6px; width: 32px; height: 30px; }
+#savePlot svg { width: 15px; height: 15px; }
 .readout, .legend, #status { position: absolute; z-index: 1; }
 .readout { top: 20px; left: max(20px, calc((100% - 1250px) / 2)); display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
 #date { font-size: 21px; font-weight: 650; }
@@ -34,6 +40,7 @@ button[aria-pressed="true"] { background: #26483d; border-color: #74bf9e; }
 .legend li::before { content: ''; display: inline-block; width: 13px; height: 2px; background: currentColor; margin: 0 8px 4px 0; }
 .spin { color: #5bbcff; }.mag { color: #ff739f; }.imf { color: #73eeb0; }
 .spiral { color: #a0b1bd; }
+.field { color: #f1b5ff; }
 .scoring-controls { gap: 8px 22px; padding-bottom: 3px; }
 .polarity-options, .metric-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .metric-options button { min-height: 32px; }
@@ -79,4 +86,7 @@ footer a { color: #a0b9cd; }
   .metric { font-size: 12px; }
   .legend { top: auto; bottom: 8px; right: 12px; left: 12px; display: grid; grid-template-columns: 1fr 1fr; font-size: 12px; }
   #stage[data-orbit="true"] .legend { bottom: 49px; }
+}
+@media (max-width: 850px) {
+  #orientationPlot { position: relative; right: auto; bottom: auto; width: auto; margin: 8px 12px; }
 }
