@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Russell–McPherron Effect</title>
-  <link rel="stylesheet" href="viewer.css?v=16">
+  <link rel="stylesheet" href="viewer.css?v=17">
   <script defer src="vendor/lucide.min.js"></script>
   <script defer src="ephemeris.js?v=11"></script>
   <script defer src="saturn-ephemeris.js?v=11"></script>
   <script defer src="ice-giant-ephemeris.js?v=2"></script>
-  <script defer src="viewer.js?v=19"></script>
+  <script defer src="viewer.js?v=20"></script>
 </head>
 <body>
   <header>
@@ -59,7 +59,7 @@
       </div>
     </section>
     <div id="orbitScale" class="orbit-scale" hidden>
-      <span id="scaleTitle">Daily peak favorable clock angle</span>
+      <span id="scaleTitle">Rotation mean: IMF orientation factor</span>
       <div class="scale-ramp">
         <div id="scaleColors"></div>
         <div class="months" id="scaleTicks"><span>90°</span><span>120°</span><span>150°</span><span>180°</span></div>
@@ -77,17 +77,18 @@
         <button type="button" id="score-original" aria-pressed="false" title="Original Russell&ndash;McPherron model: count only the southward component at Earth">Original R&ndash;M</button>
         <button type="button" id="score-lockwood" aria-pressed="true" title="Lockwood et al.: IMF orientation factor sin&#8308;(&theta;/2)">Lockwood sin&#8308;</button>
       </div>
-      <div id="rotationOptions" class="metric-options" role="group" aria-label="Spin summary" hidden>
+      <div id="rotationOptions" class="metric-options" role="group" aria-label="Spin summary">
         <button type="button" id="spin-mean" aria-pressed="true" title="Average across a full spin">Mean</button>
         <button type="button" id="spin-max" aria-pressed="false" title="Highest value at any spin phase">Max</button>
         <button type="button" id="spin-half" aria-pressed="false" title="Highest average over any continuous half-spin">Best half-rotation</button>
         <button type="button" id="spin-fixed" aria-pressed="false" title="Compare the same selected spin phase at every point in the orbit">Fixed phase</button>
       </div>
-      <label id="phaseControl" class="phase-control" hidden
-             title="At 0&deg; the dipole points as close to the Sun as it can. This phase is held fixed relative to the Sun, not tied to the calendar date.">
-        Spin phase <input type="range" id="spinPhase" min="0" max="359" value="0" step="1" aria-valuetext="0 degrees">
+      <div id="phaseControl" class="phase-control" hidden>
+        <label for="spinPhase" title="At 0&deg;, the reference magnetic axis leans as close to the Sun as possible.">Spin phase</label>
+        <input type="range" id="spinPhase" min="0" max="359" value="0" step="1" aria-valuetext="0 degrees">
         <output id="phaseValue" for="spinPhase">0&deg;</output>
-      </label>
+        <button type="button" id="rotate" aria-pressed="false" title="Animate the spin without changing the orbital date"><i data-lucide="rotate-cw" aria-hidden="true"></i> <span id="rotateLabel">Rotate</span></button>
+      </div>
     </div>
     <div class="controls">
       <button id="play" class="icon" aria-label="Play" title="Play"><i data-lucide="play"></i></button>
@@ -115,8 +116,8 @@
       <p><strong>Original R&ndash;M:</strong> The southward IMF fraction is the southward component <i>B</i><sub>S</sub> divided by the transverse field strength <i>B</i><sub>YZ</sub>. It is zero for a sideways or northward incoming field.</p>
       <p><strong>Lockwood et al.:</strong> The IMF orientation factor is sin&#8308;(&theta;/2). It weights the direction of the incoming field: 0 at 0&deg;, 0.25 at 90&deg;, and 1 at 180&deg;. Multiply the factor by <i>B</i><sub>YZ</sub> to get the effective IMF <i>B</i><sub>G</sub> in Eq. 2. A factor of 0.25 does not mean that a quarter of the field points south or reconnects.</p>
       <p>The incoming clock angle is not the local angle at the magnetopause. As the field drapes around Earth, local angles vary and reconnection can occur even without a southward incoming component. Neither readout is a measured reconnection rate. All giant-planet values are illustrative analogues.</p>
-      <p>For Uranus and Neptune, <strong>Mean</strong> averages across a full spin, <strong>Max</strong> takes the single highest value, and <strong>Best half-rotation</strong> takes the highest average across any continuous half-spin. The orbit colours and jump dates use the selected summary; the spin range always covers the full rotation. These are geometry summaries, not predictions of heating.</p>
-      <p><strong>Fixed phase</strong> compares the same chosen phase at every point in the orbit. At 0&deg;, the dipole leans as close to the Sun as possible. The pink arrow shows the selected dipole direction; in the other modes, the pink circle traces the full sweep.</p>
+      <p>For every planet, <strong>Mean</strong> averages across a full spin, <strong>Max</strong> takes the single highest value, and <strong>Best half-rotation</strong> takes the highest average across any continuous half-spin. The orbit colours and jump dates use the selected summary; the spin range always covers the full rotation. These are geometry summaries, not predictions of heating.</p>
+      <p><strong>Fixed phase</strong> compares the same chosen phase at every point in the orbit. At 0&deg;, the reference magnetic axis leans as close to the Sun as possible. <strong>Rotate</strong> animates that phase at the current orbital date. The pink arrow shows the selected direction; in the other modes, the pink circle traces the full sweep. Saturn's modeled dipole is aligned with its spin axis, so all four modes give the same result for a given orbital position and polarity.</p>
       <p>Each factor is evaluated before averaging, at a fixed orbit position. Away and Toward hold polarity fixed through the spin; Best case takes whichever polarity is more favourable at each phase.</p>
     </details>
     <div class="credits">

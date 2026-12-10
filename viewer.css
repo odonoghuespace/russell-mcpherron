@@ -38,9 +38,12 @@ button[aria-pressed="true"] { background: #26483d; border-color: #74bf9e; }
 .polarity-options, .metric-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .metric-options button { min-height: 32px; }
 #rotationOptions { padding-inline-start: 10px; border-inline-start: 1px solid #464e60; }
-.phase-control { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; }
+.phase-control { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
 .phase-control input { width: 110px; accent-color: #70dba6; }
-.phase-control output { min-width: 4ch; text-align: end; font-variant-numeric: tabular-nums; }
+.phase-control output { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
+#rotate { display: inline-flex; align-items: center; gap: 5px; min-width: 100px; justify-content: center; }
+#rotate svg { width: 14px; height: 14px; }
+#rotate:disabled { opacity: .5; cursor: default; }
 .spiral-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
 .orbit-tools { position: absolute; z-index: 1; right: 16px; bottom: 14px; display: flex; gap: 8px; }
 .orbit-tools button { display: grid; place-items: center; width: 40px; height: 36px; padding: 0; }

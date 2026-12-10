@@ -7,13 +7,13 @@ For local use, serve this folder over HTTP (e.g. `python -m http.server`).
 The viewer requires WebGL. Its pinned Three.js and Lucide dependencies, with
 licenses, are served from `vendor/`; no third-party CDN requests are needed.
 
-The daily Earth readout is the range of the magnitude of the GSEQ–GSM frame
-rotation, |γ|, evaluated over each UTC day. The timestamp is the start of the
-current three-hour UTC bin. Best case keeps the polarity-independent
-θ = 90° + |γ| readout. Away and Toward model fixed sectors rather than
-observed IMF polarity. Their clock angles are measured from the local
-dayside dipole field, which is northward at Earth and southward at Saturn.
-The daily ranges use signed projections before taking the extrema.
+The Earth timestamp is the start of the current three-hour UTC bin; the
+spin summaries are calculated separately, holding the orbital position
+fixed. Best case uses the polarity-independent θ = 90° + |γ| at each phase.
+Away and Toward model fixed sectors rather than observed IMF polarity.
+Clock angles are measured from the projected dayside dipole field, which
+uses geomagnetic north at Earth and the opposite of the dipole moment at
+the giant planets.
 The optional Parker guides are idealized field lines spaced around the Sun at
 the planet's heliographic latitude, with the one through the planet highlighted.
 There are 12 guides at Earth and Saturn, 6 at Uranus and 3 at Neptune.
@@ -41,14 +41,18 @@ angular momentum, while the northern season labels use IAU north. The
 [Voyager-based dipole tilts](https://doi.org/10.1029/95JE03437) are 58.6° and
 46.9°, respectively. The pink dipole sweep shows possible directions of a
 centered dipole moment, not the full off-centre, multipolar magnetic field.
-At each date, the selected metric is calculated for 360 equally spaced spin
-phases. Choose the mean across the full rotation, the maximum at any phase,
+For every planet, the orbit colours, readout and jumps use the selected spin
+summary. At each orbital position the selected metric is calculated for 360
+equally spaced spin phases. Choose the mean across the full rotation, the maximum at any phase,
 or the highest mean of any continuous half-rotation (including windows
 that cross the phase origin). Fixed phase instead uses the slider to compare
 the same Sun-relative spin phase throughout the orbit; 0° leans the dipole
 toward the Sun as far as possible. The pink arrow shows that direction
 instead of the full dipole sweep. The spin range always covers the full
-rotation, including in Fixed phase. The orbital geometry and transverse
+rotation, including in Fixed phase. Rotate in Fixed phase animates the
+planet's spin at the current orbital position; the date does not advance.
+Saturn's aligned dipole has no spin
+variation, so all four summaries coincide. The orbital geometry and transverse
 IMF stay fixed for the calculation. Away and Toward hold polarity fixed;
 Best case chooses the better polarity at each phase. This isolates the
 seasonal geometry, not actual solar-wind conditions or heating. The exporter is
@@ -71,11 +75,7 @@ strength gives the effective IMF in Eq. 2. On arrival the viewer selects
 Lockwood. Neither readout is a measured reconnection rate. Giant-planet
 versions are illustrative analogues referenced to the modeled dayside field.
 
-Earth shows the daily range and colours the orbit by each UTC day's
-peak value. Saturn uses the current sampled value; Uranus and Neptune use the
-selected spin summary for orbit colours and jumps, and display the full spin
-range. Best case marks
-two seasonal peaks and two troughs for Earth and Saturn. For the ice giants,
+Best case marks two seasonal peaks and two troughs for Earth and Saturn. For the ice giants,
 or when one polarity is selected, the jumps mark the highest and lowest
 values. In Original R–M the trough jumps to the first date with zero
 opposing fraction if several are tied.

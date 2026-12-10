@@ -8,7 +8,7 @@
     $('status').textContent = message;
     if (error) console.error(error);
   }
-  if (!earthData?.utc_slots || !earthData.daily_signed_tilt || !saturnData?.signed_tilt ||
+  if (!earthData?.utc_slots || !earthData?.mag?.length || !saturnData?.spin ||
       !iceData?.uranus?.dipole_tilt || !iceData?.neptune?.dipole_tilt) {
     showError('The orbital data did not load. Try refreshing this page.');
     return;
@@ -42,9 +42,11 @@
   let ep = earthData, selected = 'earth', isEarth = true, isIceGiant = false;
   let polarity = 0, scoreMode = 'lockwood';
   let rotationMode = 'mean', spinPhase = 0;
+  let rotating = false, spinHead = 0, lastSpinAnnotations = 0;
   const rotationLabels = { mean: 'Rotation mean', max: 'Rotation max', half: 'Best half-rotation', fixed: 'Fixed phase' };
   const rotationSuffixes = { mean: 'mean', max: 'max', half: 'best half-spin', fixed: 'fixed phase' };
-  let spin, north, iceFrames, iceProjections, iceStats;
+  let spin, north, dipoleTilt, spinFrames, spinProjections, spinStats;
+  const sampledSpins = new Map();
   let orbit, last;
   const globeBase = new THREE.Quaternion();
   const stage = $('stage');
@@ -238,14 +240,16 @@
     return day.slice(8) + '-' + months[Number(day.slice(5, 7))-1] + '-' + day.slice(0, 4);
   }
   const phaseCount = 360;
-  function iceDipole(index, c, s, target) {
-    const { axial, noon, dusk } = iceFrames[index];
+  function dipoleDirection(index, c, s, target) {
+    const { axial, noon, dusk } = spinFrames[index];
     return target.copy(axial).addScaledVector(noon, c).addScaledVector(dusk, s);
   }
-  function sampleIceRotation() {
-    const tilt = THREE.MathUtils.degToRad(ep.dipole_tilt);
+  function sampleRotation() {
+    const cached = sampledSpins.get(selected);
+    if (cached) return cached;
+    const tilt = dipoleTilt;
     const axial = spin.clone().multiplyScalar(Math.cos(tilt));
-    iceFrames = orbit.map((position, i) => {
+    const frames = orbit.map((position, i) => {
       const sunward = position.clone().normalize().negate();
       const y = v(ep.gseq_y[i]).normalize();
       const noon = sunward.clone().addScaledVector(spin, -sunward.dot(spin));
@@ -255,27 +259,34 @@
       return { sunward, y, axial, noon: noon.multiplyScalar(Math.sin(tilt)), dusk: dusk.multiplyScalar(Math.sin(tilt)) };
     });
     const moment = new THREE.Vector3();
-    const phases = Array.from({length: phaseCount}, (_, j) => {
+    const phases = Array.from({length: tilt === 0 ? 1 : phaseCount}, (_, j) => {
       const phase = 2*Math.PI*j/phaseCount;
       return [Math.cos(phase), Math.sin(phase)];
     });
-    iceProjections = iceFrames.map(({ sunward, y }, i) =>
+    const projections = frames.map(({ sunward, y, noon, dusk }) =>
       Float32Array.from(phases, ([c, s]) => {
-        iceDipole(i, c, s, moment);
+        moment.copy(axial).addScaledVector(noon, c).addScaledVector(dusk, s);
         moment.addScaledVector(sunward, -moment.dot(sunward));
         return moment.lengthSq() < 1e-14 ? NaN :
           THREE.MathUtils.clamp(moment.normalize().dot(y), -1, 1);
       }));
+    const result = { frames, projections };
+    sampledSpins.set(selected, result);
+    return result;
   }
-  function iceClockCosine(projection) {
-    // The transverse dayside dipole field points opposite the moment.
-    return polarity === 0 ? -Math.abs(projection) : -polarity*projection;
+  function clockCosine(projection) {
+    // Earth uses geomagnetic north (dayside field direction). The giants
+    // use the dipole moment, opposite to the transverse dayside field.
+    return polarity === 0 ? -Math.abs(projection) : (isEarth ? polarity : -polarity)*projection;
   }
-  function iceMetric(index) {
-    return rotationMode === 'fixed' ? metricFromCosine(iceClockCosine(iceProjections[index][spinPhase]))
-      : iceStats[index][rotationMode];
+  function fixedClockCosine(index) {
+    return clockCosine(spinProjections[index][dipoleTilt === 0 ? 0 : spinPhase]);
   }
-  function summarizeIceRotation(projections, values) {
+  function spinMetric(index) {
+    return rotationMode === 'fixed' ? metricFromCosine(fixedClockCosine(index))
+      : spinStats[index][rotationMode];
+  }
+  function summarizeRotation(projections, values) {
     let sum = 0, count = 0, low = 1, high = -1, minAbs = 1, maxAbs = 0;
     for (let i = 0; i < projections.length; i++) {
       const projection = projections[i];
@@ -286,7 +297,7 @@
       const abs = Math.abs(projection);
       minAbs = Math.min(minAbs, abs);
       maxAbs = Math.max(maxAbs, abs);
-      const cosine = iceClockCosine(projection);
+      const cosine = clockCosine(projection);
       low = Math.min(low, cosine);
       high = Math.max(high, cosine);
       values[i] = metricFromCosine(cosine);
@@ -296,7 +307,7 @@
     const mean = sum/count;
     const range = [metricFromCosine(high), metricFromCosine(low)];
     const max = range[1];
-    const windowSize = values.length / 2;
+    const windowSize = projections.length / 2;
     let windowSum = 0, windowCount = 0, bestHalf = mean;
     function addPhase(index, sign) {
       const value = values[index];
@@ -304,12 +315,14 @@
       windowSum += sign*value;
       windowCount += sign;
     }
-    for (let i = 0; i < windowSize; i++) addPhase(i, 1);
-    // Slide through the full circle, including windows across the phase origin.
-    for (let start = 0; start < values.length; start++) {
-      if (windowCount) bestHalf = Math.max(bestHalf, windowSum/windowCount);
-      addPhase(start, -1);
-      addPhase((start+windowSize)%values.length, 1);
+    if (projections.length > 1) {
+      for (let i = 0; i < windowSize; i++) addPhase(i, 1);
+      // Slide through the full circle, including windows across the phase origin.
+      for (let start = 0; start < projections.length; start++) {
+        if (windowCount) bestHalf = Math.max(bestHalf, windowSum/windowCount);
+        addPhase(start, -1);
+        addPhase((start+windowSize)%projections.length, 1);
+      }
     }
     const degrees = THREE.MathUtils.radToDeg;
     return {
@@ -318,29 +331,10 @@
       tilt: [degrees(Math.asin(minAbs)), degrees(Math.asin(maxAbs))],
     };
   }
-  function rotationAngles(index) {
-    if (isEarth) return ep.daily_tilt[ep.days[index]];
-    return isIceGiant ? iceStats[index].tilt : [ep.tilt[index]];
-  }
-  function clockAngles(index) {
-    if (isIceGiant) return iceStats[index].clock;
-    if (polarity === 0) return rotationAngles(index).map(a => 90+a);
-    // The giant-planet vectors are dipole moments; the dayside transverse
-    // dipole field points opposite their projection. Earth's vector already
-    // uses the opposite (geomagnetic north) convention.
-    const signed = isEarth ? ep.daily_signed_tilt[ep.days[index]] : [ep.signed_tilt[index]];
-    return signed.map(a => 90 - polarity*(isEarth ? 1 : -1)*a).sort((a,b) => a-b);
-  }
   function metricFromCosine(cosine) {
     if (scoreMode === 'original') return Math.max(0, -cosine);
     if (scoreMode === 'lockwood') return ((1-cosine)/2)**2;
     return THREE.MathUtils.radToDeg(Math.acos(cosine));
-  }
-  function metricValue(angle) {
-    const radians = THREE.MathUtils.degToRad(angle);
-    if (scoreMode === 'original') return angle <= 90 ? 0 : -Math.cos(radians);
-    if (scoreMode === 'lockwood') return Math.sin(radians/2)**4;
-    return angle;
   }
   function formatMetric(value) {
     return scoreMode === 'angle' ? value.toFixed(1) + '°' : value.toFixed(3);
@@ -396,14 +390,13 @@
         .normalize().multiplyScalar(polarity));
     }
   }
-  function setOrbitAnnotations(refreshIceStats = true) {
+  function setOrbitAnnotations(refreshSpinStats = true) {
     const declination = orbit.map(pos => -pos.clone().normalize().dot(north));
-    if (isIceGiant && refreshIceStats) {
+    if (refreshSpinStats) {
       const values = new Float64Array(phaseCount);
-      iceStats = iceProjections.map(projections => summarizeIceRotation(projections, values));
+      spinStats = spinProjections.map(projections => summarizeRotation(projections, values));
     }
-    const scores = isIceGiant ? iceStats.map((_, index) => iceMetric(index))
-      : ep.days.map((_, index) => metricValue(clockAngles(index).at(-1)));
+    const scores = spinStats.map((_, index) => spinMetric(index));
     function extremum(values, direction) {
       return values.reduce((best, value, i) =>
         Number.isFinite(value) && (!Number.isFinite(values[best]) ||
@@ -456,8 +449,7 @@
         event.badge.textContent = title.split(' ').slice(1).join(' ').replace(/^./, s => s.toUpperCase());
       }
       const metric = isClock
-        ? (isEarth ? ' · daily peak ' : isIceGiant ? ' · ' + rotationLabel().toLowerCase() + ' ' : ' · ') +
-          formatMetric(scores[event.index])
+        ? ' · ' + rotationLabel().toLowerCase() + ' ' + formatMetric(scores[event.index])
         : '';
       const tied = event === trough1 && polarity !== 0 && scoreMode === 'original' &&
         scores[event.index] === 0 ? ' (first date with zero opposing fraction)' : '';
@@ -474,20 +466,19 @@
       scoreMode === 'original' ? (isEarth ? 'southward IMF fraction' : 'opposing IMF fraction')
         : 'IMF orientation factor';
     const capitalizedLabel = metricLabel[0].toUpperCase() + metricLabel.slice(1);
-    $('scaleTitle').textContent = (isEarth ? 'Daily peak ' + metricLabel :
-      isIceGiant ? rotationLabel() + ': ' + metricLabel : capitalizedLabel) +
+    $('scaleTitle').textContent = rotationLabel() + ': ' + metricLabel +
       (!isEarth && scoreMode !== 'angle' ? ' (analogue)' : '') +
       ' · ' + (polarity === 0 ? 'Best case' : polarity > 0 ? 'Away' : 'Toward');
     $('scoreRow').hidden = scoreMode === 'angle';
-    $('couplingRange').hidden = !isIceGiant || scoreMode === 'angle';
-    $('scoreLabel').textContent = isEarth ? 'Daily ' + metricLabel : capitalizedLabel + ' (analogue)';
+    $('couplingRange').hidden = scoreMode === 'angle';
+    $('scoreLabel').textContent = capitalizedLabel + (isEarth ? '' : ' (analogue)');
     $('scoreRow').title = (scoreMode === 'original'
       ? 'Opposing component divided by the transverse field strength. '
       : 'sin⁴(θ/2), the unitless angular weighting in Lockwood et al., Eq. 2. ') +
-      (isEarth ? 'Range over this UTC day.' : isIceGiant
-        ? rotationMode === 'fixed' ? 'Illustrative analogue at the selected phase relative to the Sun.'
-          : 'Illustrative analogue: selected summary of 360 equally spaced spin phases with the orbit and IMF fixed.'
-        : 'Illustrative analogue, not a calibrated coupling model.');
+      (isEarth ? '' : 'Illustrative analogue. ') +
+      (dipoleTilt === 0 ? 'The aligned dipole does not change with spin phase.' :
+        rotationMode === 'fixed' ? 'At the selected phase relative to the Sun.' :
+          'Summary of 360 equally spaced spin phases with the orbit position and IMF held fixed.');
   }
   function rotationLabel() {
     return rotationLabels[rotationMode] + (rotationMode === 'fixed' ? ' ' + spinPhase + '°' : '');
@@ -600,10 +591,20 @@
     globe.quaternion.copy(globeBase);
     if (isEarth) {
       globe.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(z, ep.greenwich[frame]));
-      orient(magAxis, v(ep.mag[frame]).normalize());
-    } else if (isIceGiant && rotationMode === 'fixed') {
+    }
+    if (dipoleTilt > 0 && rotationMode === 'fixed') {
       const phase = 2*Math.PI*spinPhase/phaseCount;
-      orient(magAxis, iceDipole(frame, Math.cos(phase), Math.sin(phase), new THREE.Vector3()));
+      const direction = dipoleDirection(frame, Math.cos(phase), Math.sin(phase), new THREE.Vector3());
+      orient(magAxis, direction);
+      if (isEarth) {
+        // Keep Earth's texture and its geomagnetic pole in the same phase.
+        const geographicMoment = v(ep.mag[frame]).addScaledVector(spin, -Math.cos(dipoleTilt)).normalize();
+        const selectedMoment = direction.clone().addScaledVector(spin, -Math.cos(dipoleTilt)).normalize();
+        const change = Math.atan2(spin.dot(geographicMoment.clone().cross(selectedMoment)), geographicMoment.dot(selectedMoment));
+        globe.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(spin, change));
+      } else {
+        globe.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(spin, phase));
+      }
     }
     const yDirection = v(ep.gseq_y[frame]).normalize();
     orient(imfAxis, yDirection);
@@ -644,29 +645,22 @@
     const hour = isEarth ? String(ep.utc_slots[frame] * 3).padStart(2, '0') + ':00' : '';
     const date = formatted(day) + (hour ? ' ' + hour : '') + ' UTC';
     $('date').dateTime = hour ? day + 'T' + hour + 'Z' : day;
-    $('date').title = hour ? 'Start of the current three-hour UTC bin' : '';
+    $('date').title = hour ? 'Start of the three-hour UTC bin for the orbital position. Spin phase is evaluated separately.' : '';
     $('date').textContent = date;
-    const angles = rotationAngles(frame);
-    $('angle').textContent = angles.map(value => value.toFixed(1)).join('–') + '°';
-    const clocks = clockAngles(frame);
-    const clockRange = clocks.map(value => value.toFixed(1)).join('–') + '°';
-    const fixed = isIceGiant && rotationMode === 'fixed';
-    const phaseCosine = fixed ? iceClockCosine(iceProjections[frame][spinPhase]) : NaN;
-    const phaseAngle = Number.isFinite(phaseCosine) ?
-      THREE.MathUtils.radToDeg(Math.acos(phaseCosine)).toFixed(1) + '°' : 'Undefined';
-    $('clockAngle').textContent = fixed ? phaseAngle + ' (' + clockRange + ' spin range)'
-      : isIceGiant && scoreMode === 'angle'
-        ? formatMetric(iceMetric(frame)) + ' ' + rotationSuffixes[rotationMode] + ' (' + clockRange + ')' : clockRange;
+    const { tilt, clock, range } = spinStats[frame];
+    const fixed = rotationMode === 'fixed';
+    const value = spinMetric(frame);
+    const summary = Number.isFinite(value) ? formatMetric(value) + ' ' + rotationSuffixes[rotationMode] : 'Undefined';
+    const clockRange = formatRange(clock, angle => angle.toFixed(1)) + '°';
+    const clockContext = clockRange + (dipoleTilt === 0 ? ' aligned dipole' : ' spin range');
+    $('angle').textContent = formatRange(tilt, angle => angle.toFixed(1)) + '°';
+    $('clockAngle').textContent = scoreMode === 'angle' ? summary + ' (' + clockContext + ')'
+      : fixed ? formatMetricValue(THREE.MathUtils.radToDeg(Math.acos(fixedClockCosine(frame))), 1, '°') +
+        ' (' + clockContext + ')' : clockRange;
     if (scoreMode !== 'angle') {
-      if (isIceGiant) {
-        const { range } = iceStats[frame];
-        const value = iceMetric(frame);
-        $('couplingScore').textContent = Number.isFinite(value)
-          ? formatMetric(value) + ' ' + rotationSuffixes[rotationMode] : 'Undefined';
-        $('couplingRange').textContent = range.map(formatMetric).join('–') + ' spin range';
-      } else {
-        $('couplingScore').textContent = [...new Set(clocks.map(angle => formatMetric(metricValue(angle))))].join('–');
-      }
+      $('couplingScore').textContent = summary;
+      $('couplingRange').textContent = formatRange(range, formatMetric) +
+        (dipoleTilt === 0 ? ' (aligned dipole)' : ' spin range');
     }
     $('time').value = frame;
     $('time').setAttribute('aria-valuetext', date);
@@ -676,7 +670,14 @@
       placeOrbitBadges(width, height);
     }
   }
+  function formatRange(range, format) {
+    return [...new Set(range.map(format))].join('–');
+  }
+  function formatMetricValue(value, decimals, unit) {
+    return Number.isFinite(value) ? value.toFixed(decimals) + unit : 'Undefined';
+  }
   function togglePlay(value = !playing) {
+    if (value && rotating) stopRotation();
     playing = value;
     const text = value ? 'Pause' : 'Play';
     $('play').setAttribute('aria-label', text);
@@ -738,7 +739,8 @@
   const rotationModes = Object.keys(rotationLabels);
   for (const mode of rotationModes) {
     $('spin-' + mode).addEventListener('click', () => {
-      if (!isIceGiant || rotationMode === mode) return;
+      if (rotationMode === mode) return;
+      if (rotating) stopRotation();
       rotationMode = mode;
       for (const option of rotationModes) $('spin-' + option).setAttribute('aria-pressed', String(option === mode));
       updateDipoleDisplay();
@@ -746,22 +748,53 @@
       dirty = true;
     });
   }
-  $('spinPhase').addEventListener('input', event => {
-    spinPhase = Number(event.target.value);
+  function showSpinPhase(value) {
+    spinPhase = value;
+    $('spinPhase').value = spinPhase;
     $('phaseValue').textContent = spinPhase + '°';
-    event.target.setAttribute('aria-valuetext', spinPhase + ' degrees');
-    if (!isIceGiant || rotationMode !== 'fixed') return;
+    $('spinPhase').setAttribute('aria-valuetext', spinPhase + ' degrees');
+    dirty = true;
+  }
+  $('spinPhase').addEventListener('input', event => {
+    const value = Number(event.target.value);
+    if (rotating) stopRotation();
+    if (dipoleTilt === 0 || rotationMode !== 'fixed') return;
+    showSpinPhase(value);
+    setOrbitAnnotations(false);
+  });
+  function stopRotation() {
+    rotating = false;
+    $('rotate').setAttribute('aria-pressed', 'false');
+    $('rotate').setAttribute('aria-label', 'Rotate');
+    $('rotateLabel').textContent = 'Rotate';
+    $('rotate').title = 'Animate the spin without changing the orbital date';
     setOrbitAnnotations(false);
     dirty = true;
+  }
+  $('rotate').addEventListener('click', () => {
+    if (rotating) { stopRotation(); return; }
+    if (dipoleTilt === 0 || rotationMode !== 'fixed') return;
+    togglePlay(false);
+    rotating = true;
+    spinHead = spinPhase;
+    lastSpinAnnotations = performance.now();
+    $('rotate').setAttribute('aria-pressed', 'true');
+    $('rotate').setAttribute('aria-label', 'Pause rotation');
+    $('rotateLabel').textContent = 'Pause spin';
+    $('rotate').title = 'Pause rotation at the current phase';
   });
   function updateDipoleDisplay() {
-    const fixed = isIceGiant && rotationMode === 'fixed';
+    const tilted = dipoleTilt > 0;
+    const fixed = rotationMode === 'fixed';
     $('phaseControl').hidden = !fixed;
-    magAxis.visible = isEarth || fixed;
-    dipoleSweep.visible = isIceGiant && !fixed;
-    $('magLabel').hidden = !isEarth && !isIceGiant;
-    $('magLabel').textContent = isEarth ? 'Geomagnetic north' : fixed ? 'Magnetic dipole moment' : 'Dipole sweep';
-    $('magLabel').title = !isIceGiant ? '' : fixed ? 'Dipole direction at the selected phase.' :
+    $('spinPhase').disabled = !tilted;
+    $('rotate').disabled = !tilted;
+    $('phaseValue').textContent = tilted ? spinPhase + '°' : 'Aligned';
+    magAxis.visible = tilted && fixed;
+    dipoleSweep.visible = tilted && !fixed;
+    $('magLabel').hidden = !tilted;
+    $('magLabel').textContent = fixed ? (isEarth ? 'Geomagnetic north' : 'Magnetic dipole moment') : 'Dipole sweep';
+    $('magLabel').title = fixed ? 'Dipole direction at the selected phase.' :
       'Range of directions traced by the tilted dipole moment in one rotation.';
   }
   $('spiralToggle').addEventListener('change', () => {
@@ -779,11 +812,23 @@
   });
   new ResizeObserver(() => { dirty = true; }).observe(stage);
   function update(now) {
+    const elapsed = Math.min((now - previousTime)/1000, .15);
     if (playing) {
-      const elapsed = Math.min((now - previousTime)/1000, .15);
       playHead = (playHead + elapsed*earthData.fps*.5*Number($('speed').value)) % (last + 1);
       const next = Math.floor(playHead);
       if (frame !== next) { frame = next; dirty = true; }
+    }
+    if (rotating) {
+      spinHead = (spinHead + elapsed*phaseCount/6) % phaseCount;
+      const next = Math.floor(spinHead);
+      if (next !== spinPhase) {
+        showSpinPhase(next);
+        // Keep the live dipole smooth without rebuilding orbit annotations every frame.
+        if (now - lastSpinAnnotations >= 100) {
+          setOrbitAnnotations(false);
+          lastSpinAnnotations = now;
+        }
+      }
     }
     previousTime = now;
     if (dirty) { dirty = false; render(); }
@@ -807,12 +852,12 @@
     });
   }
   function selectPlanet(key) {
+    if (rotating) stopRotation();
     selected = key;
     const { name, data, texture, color } = planets[key];
     ep = data;
     isEarth = key === 'earth';
     isIceGiant = Boolean(data.dipole_tilt);
-    $('rotationOptions').hidden = !isIceGiant;
     spiralFrame = -1;
     const spiralCount = key === 'neptune' ? 3 : key === 'uranus' ? 6 : 12;
     spirals.forEach((line, i) => {
@@ -825,16 +870,16 @@
     faintOrbit.geometry = new THREE.BufferGeometry().setFromPoints(orbit);
     spin = v(ep.spin).normalize();
     north = key === 'uranus' ? spin.clone().negate() : spin;
+    dipoleTilt = isEarth ? spin.angleTo(v(ep.mag[0])) : THREE.MathUtils.degToRad(ep.dipole_tilt ?? 0);
+    ({ frames: spinFrames, projections: spinProjections } = sampleRotation());
     while (dipoleSweep.children.length) {
       const part = dipoleSweep.children[0];
       dipoleSweep.remove(part);
       part.geometry.dispose();
       part.material.dispose();
     }
-    if (isIceGiant) {
-      sampleIceRotation();
-      const tilt = THREE.MathUtils.degToRad(ep.dipole_tilt);
-      const radius = 1.22*Math.sin(tilt), height = 1.22*Math.cos(tilt);
+    if (dipoleTilt > 0) {
+      const radius = 1.22*Math.sin(dipoleTilt), height = 1.22*Math.cos(dipoleTilt);
       const edge = rim(radius, colors.mag);
       edge.position.z = height;
       const spokes = Array.from({length: 4}, (_, i) => trace([
@@ -860,10 +905,9 @@
     $('spinLabel').textContent = key === 'saturn' ? 'Spin and magnetic axis' : name + ' rotation';
     $('spinLabel').title = key === 'uranus' ? 'Angular momentum direction. Uranus rotates retrograde, so its IAU north is opposite this arrow.' : '';
     $('clockFrame').hidden = !isEarth;
-    $('clockLabel').parentElement.title = 'Referenced to the projected dayside dipole field. 180° means the fields oppose.' +
-      (isIceGiant ? ' Range over one planetary rotation.' : '');
-    $('angleLabel').textContent = isEarth ? 'Daily GSEQ–GSM rotation |γ|' : isIceGiant
-      ? 'Frame rotation |γ| range' : 'Frame rotation |γ|';
+    $('clockLabel').parentElement.title = 'Referenced to the projected dayside dipole field. 180° means the fields oppose. Range over one planetary rotation.';
+    $('angleLabel').textContent = isEarth ? 'GSEQ–GSM rotation |γ| range'
+      : dipoleTilt > 0 ? 'Frame rotation |γ| range' : 'Frame rotation |γ|';
     stage.setAttribute('aria-label', 'Animated ' + name + ' magnetic geometry');
     renderer.domElement.setAttribute('aria-label', 'Sun–' + name + ' geometry in three dimensions');
     $('subject').textContent = name.toUpperCase() + ' / SOLAR WIND';
