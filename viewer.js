@@ -3,13 +3,13 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const earthData = window.RM_EPHEMERIS, saturnData = window.RM_SATURN;
-  const iceData = window.RM_ICE_GIANTS;
+  const jupiterData = window.RM_JUPITER, iceData = window.RM_ICE_GIANTS;
   function showError(message, error) {
     $('status').textContent = message;
     if (error) console.error(error);
   }
   if (!earthData?.utc_slots || !earthData?.mag?.length || !saturnData?.spin ||
-      !iceData?.uranus?.dipole_tilt || !iceData?.neptune?.dipole_tilt) {
+      !jupiterData?.dipole_tilt || !iceData?.uranus?.dipole_tilt || !iceData?.neptune?.dipole_tilt) {
     showError('The orbital data did not load. Try refreshing this page.');
     return;
   }
@@ -35,11 +35,12 @@
   const solar = v(earthData.solar).normalize();
   const planets = {
     earth: { name: 'Earth', data: earthData, texture: window.RM_EARTH, color: 0x3d8fcc },
+    jupiter: { name: 'Jupiter', data: jupiterData, texture: 'jupiter.jpg', color: 0xbe936e },
     saturn: { name: 'Saturn', data: saturnData, texture: 'saturn.jpg', color: 0xbca581 },
     uranus: { name: 'Uranus', data: iceData.uranus, texture: 'uranus.jpg', color: 0x94c9cb },
     neptune: { name: 'Neptune', data: iceData.neptune, texture: 'neptune.jpg', color: 0x5c86c3 },
   };
-  let ep = earthData, selected = 'earth', isEarth = true, isIceGiant = false;
+  let ep = earthData, selected = 'earth', isEarth = true;
   let polarity = 0, scoreMode = 'lockwood';
   let rotationMode = 'mean', spinPhase = 0;
   let rotating = false, spinHead = 0, lastSpinAnnotations = 0;
@@ -102,6 +103,9 @@
   const northArrowLength = 1.23;
   const magAxis = axis(northArrowLength, .016, colors.mag);
   const fieldLines = new THREE.Group();
+  const fieldArrowHead = new THREE.ConeGeometry(.026, .084, 10);
+  const fieldArrowMaterial = new THREE.MeshBasicMaterial({ color: 0xf2bdff });
+  const arrowUp = v([0, 1, 0]);
   let fieldModels, fieldRequest;
   const fieldObjects = new Map();
   const referenceMagDirection = new THREE.Vector3();
@@ -120,7 +124,15 @@
     band.material.side = THREE.DoubleSide;
     saturnRings.add(band);
   }
-  const ringGroups = { saturn: saturnRings };
+  const jupiterRings = new THREE.Group();
+  const jupiterRingScale = .52 / jupiterData.equatorial_radius;
+  // Galileo's main ring boundaries; the diffuse halo and gossamer rings are omitted.
+  jupiterRings.add(new THREE.Mesh(
+    new THREE.RingGeometry(123000*jupiterRingScale, 128940*jupiterRingScale, 128),
+    new THREE.MeshBasicMaterial({ color: 0xa5927b, side: THREE.DoubleSide,
+      transparent: true, opacity: .25, depthWrite: false }),
+  ));
+  const ringGroups = { saturn: saturnRings, jupiter: jupiterRings };
   for (const [key, radii] of Object.entries({
     uranus: [41837, 42571, 44718, 45661, 47176, 47627, 48300, 51149],
     neptune: [42000, 53200, 57200, 62933],
@@ -432,7 +444,7 @@
     }
     summer.index = extremum(declination, 1);
     winter.index = extremum(declination, -1);
-    const twoSeasonalPeaks = polarity === 0 && !isIceGiant;
+    const twoSeasonalPeaks = polarity === 0 && ep.peaks?.length >= 2;
     for (const event of [peak2, trough2]) {
       event.disabled = !twoSeasonalPeaks;
       $(event.id).hidden = event.disabled;
@@ -671,6 +683,26 @@
     }
     for (const child of fieldLines.children) child.visible = child === object;
   }
+  function fieldLineArrow(path, flattening) {
+    // Both ends must hit the same oblate surface used by the tracer, not its outer limit.
+    function touchesSurface([x, y, z]) {
+      return Math.abs(Math.hypot(x, y, z/flattening) - 1.012) < .001;
+    }
+    if (path.length < 2 || !touchesSurface(path[0]) || !touchesSurface(path.at(-1))) return null;
+    const points = path.map(v);
+    const lengths = points.slice(1).map((p, i) => p.distanceTo(points[i]));
+    let remaining = lengths.reduce((a, b) => a+b, 0)/2;
+    for (const [i, length] of lengths.entries()) {
+      if (length > 0 && remaining <= length) {
+        const position = points[i].clone().lerp(points[i+1], remaining/length).multiplyScalar(.52);
+        // Exported paths run from the backward integration to the forward one (+B).
+        const tangent = points[i+1].clone().sub(points[i]).normalize();
+        return { position, tangent };
+      }
+      remaining -= length;
+    }
+    return null;
+  }
   function syncFieldOverlay() {
     const label = $('fieldLabel');
     const enabled = $('fieldToggle').checked;
@@ -678,7 +710,7 @@
     if (!enabled) { dirty = true; return; }
     if (!fieldModels) {
       label.textContent = 'Loading internal field';
-      fieldRequest ??= fetch('magnetic-fields.json?v=1').then(response => {
+      fieldRequest ??= fetch('magnetic-fields.json?v=2').then(response => {
         if (!response.ok) throw new Error('Magnetic field data unavailable');
         return response.json();
       }).then(data => {
@@ -692,8 +724,9 @@
       return;
     }
     const model = fieldModels[selected];
+    if (!model) { label.textContent = 'Field data unavailable'; dirty = true; return; }
     label.textContent = model.name;
-    label.title = 'Traced internal field only; no magnetopause, external currents or magnetotail.';
+    label.title = 'Arrows show the field direction on closed lines. Internal field only; no external currents.';
     if (!fieldObjects.has(selected)) {
       const points = [];
       for (const path of model.paths) {
@@ -703,7 +736,19 @@
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
       geometry.scale(.52, .52, .52);
       const material = new THREE.LineBasicMaterial({ color: 0xe8a4f5, transparent: true, opacity: .50, depthWrite: false });
-      const object = new THREE.LineSegments(geometry, material);
+      const object = new THREE.Group();
+      object.add(new THREE.LineSegments(geometry, material));
+      const flattening = ep.flattening ?? (isEarth ? .99665 : .902);
+      const markers = model.paths.map(path => fieldLineArrow(path, flattening)).filter(Boolean);
+      const arrows = new THREE.InstancedMesh(fieldArrowHead, fieldArrowMaterial, markers.length);
+      const marker = new THREE.Object3D();
+      markers.forEach(({ position, tangent }, index) => {
+        marker.position.copy(position);
+        marker.quaternion.setFromUnitVectors(arrowUp, tangent);
+        marker.updateMatrix();
+        arrows.setMatrixAt(index, marker.matrix);
+      });
+      object.add(arrows);
       fieldLines.add(object);
       fieldObjects.set(selected, { pole: v(model.pole), object });
     }
@@ -1005,7 +1050,6 @@
     const { name, data, texture, color } = planets[key];
     ep = data;
     isEarth = key === 'earth';
-    isIceGiant = Boolean(data.dipole_tilt);
     spiralFrame = -1;
     const spiralCount = key === 'neptune' ? 3 : key === 'uranus' ? 6 : 12;
     spirals.forEach((line, i) => {
@@ -1069,7 +1113,7 @@
       const day = ep.days[Math.round(index * last / 4)];
       tick.textContent = isEarth ? months[Number(day.slice(5,7))-1] : day.slice(0, 4);
     }
-    seek(isEarth ? ep.peaks[0] : isIceGiant ? last : 0);
+    seek(isEarth ? ep.peaks[0] : dipoleTilt > 0 ? last : 0);
     resetOrbit(centerOnEarth);
     useTexture(key, texture, color);
   }

@@ -1,7 +1,7 @@
 # Russell–McPherron Effect
 
 An animated comparison of the solar wind and dayside magnetic geometry at
-Earth, Saturn, Uranus and Neptune.
+Earth, Jupiter, Saturn, Uranus and Neptune.
 Visit [the GitHub Pages viewer](https://odonoghuespace.github.io/russell-mcpherron/).
 For local use, serve this folder over HTTP (e.g. `python -m http.server`).
 The viewer requires WebGL. Its pinned Three.js and Lucide dependencies, with
@@ -16,7 +16,7 @@ uses geomagnetic north at Earth and the opposite of the dipole moment at
 the giant planets.
 The optional Parker guides are idealized field lines spaced around the Sun at
 the planet's heliographic latitude, with the one through the planet highlighted.
-There are 12 guides at Earth and Saturn, 6 at Uranus and 3 at Neptune.
+There are 12 guides at Earth, Jupiter and Saturn, 6 at Uranus and 3 at Neptune.
 Uranus and Neptune have 721 and 1441 vertices per guide, respectively, to
 resolve their longer winding curves. The guides use 400 km/s radial wind and a fixed solar rotation
 rate. Their winding does not change with polarity; the full field arrow
@@ -31,6 +31,15 @@ The geomagnetic axis comes from the
 WMM2025 centered dipole; Earth
 positions use JPL DE440s. The solar pole is the IAU J2000 direction. The overview
 shows signed heliographic latitude. Planet and Sun sizes are schematic.
+
+Jupiter covers one [mean sidereal orbit](https://ssd.jpl.nasa.gov/planets/phys_par.html)
+ending 10-Dec-2026. Positions follow the DE440s system barycentre and the
+spin axis and radii come from NAIF pck00011. The JRM33 degree-one coefficients
+give a 10.25-degree dipole tilt from the spin axis. The outgoing pole is on
+the northern side; the modeled equatorial dayside field points roughly south.
+Only the [main ring](https://www.jpl.nasa.gov/images/pia00701-jupiters-main-ringring-halo/)
+is drawn, with illustrative opacity. To regenerate the orbit asset, run
+`python export_ice_giants.py <kernel-root> 2026-12-10 --jupiter-coefficients <jrm33.dat>`.
 
 The Saturn view covers 27-Jun-1997 through 08-Dec-2026, one mean sidereal
 Saturn year (10,755.699 days). It uses DE440s and SAT441 for Saturn's heliocentric
@@ -78,13 +87,16 @@ angle still uses Arctic geomagnetic north. In aggregate spin modes it shows a
 reference phase (Earth uses the displayed time); in Fixed phase it follows
 the slider. **Magnetic field** traces intrinsic spherical-harmonic models:
 [IGRF-14 (2025)](https://www.ncei.noaa.gov/products/international-geomagnetic-reference-field)
-for Earth, [Cassini 11](https://doi.org/10.1126/science.aat5434) for Saturn,
+for Earth, [JRM33](https://doi.org/10.1029/2021JE007055) for Jupiter (through
+degree 13), [Cassini 11](https://doi.org/10.1126/science.aat5434) for Saturn,
 [Q3](https://doi.org/10.1029/JA092iA13p15329) for Uranus (resolved terms through
 degree 2) and [O8](https://doi.org/10.1029/91JA01165) for Neptune (through
-degree 3). The Voyager models are shown in their native longitude systems,
+degree 3). The tilted giant-planet models are shown in their native longitude systems,
 rotated to the displayed dipole azimuth rather than matched to a dated
 planetographic longitude. Streamlines stop near the surface or at 3.65 equatorial
 radii and do not include external currents, the magnetopause, or the magnetotail.
+A small arrow halfway along each closed streamline points along the model's
+field, not along the solar wind. Lines cut off at the outer limit have no arrow.
 The field overlay does not change the simplified geometry used for the coupling
 metric. To regenerate, run `python export_magnetic_fields.py <igrf14coeffs.txt>
 <libinternalfield/data/coeffs>` with the [official IAGA table](https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt)
@@ -104,7 +116,7 @@ strength gives the effective IMF in Eq. 2. On arrival the viewer selects
 Lockwood. Neither readout is a measured reconnection rate. Giant-planet
 versions are illustrative analogues referenced to the modeled dayside field.
 
-Best case marks two seasonal peaks and two troughs for Earth and Saturn. For the ice giants,
+Best case marks two seasonal peaks and two troughs for Earth and Saturn. For Jupiter and the ice giants,
 or when one polarity is selected, the jumps mark the highest and lowest
 values. In Original R–M the trough jumps to the first date with zero
 opposing fraction if several are tied.

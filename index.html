@@ -7,16 +7,18 @@
   <link rel="stylesheet" href="viewer.css?v=19">
   <script defer src="vendor/lucide.min.js"></script>
   <script defer src="ephemeris.js?v=11"></script>
+  <script defer src="jupiter-ephemeris.js?v=1"></script>
   <script defer src="saturn-ephemeris.js?v=11"></script>
   <script defer src="ice-giant-ephemeris.js?v=2"></script>
   <script defer src="timeline-plot.js?v=1"></script>
-  <script defer src="viewer.js?v=24"></script>
+  <script defer src="viewer.js?v=26"></script>
 </head>
 <body>
   <header>
     <div><p class="eyebrow" id="subject">EARTH / SOLAR WIND</p><h1>Russell–McPherron Effect</h1></div>
     <div class="views planet-options" role="group" aria-label="Planet">
       <button id="earth" aria-pressed="true">Earth</button>
+      <button id="jupiter" aria-pressed="false">Jupiter</button>
       <button id="saturn" aria-pressed="false">Saturn</button>
       <button id="uranus" aria-pressed="false">Uranus</button>
       <button id="neptune" aria-pressed="false">Neptune</button>
@@ -133,7 +135,7 @@
       <p><strong>Fixed phase</strong> compares the same chosen phase at every point in the orbit. At 0&deg;, the reference magnetic axis leans as close to the Sun as possible. For Earth that reference is geomagnetic north, opposite the pink N arrow. <strong>Rotate</strong> animates that phase at the current orbital date. The pink circle traces the full sweep. Saturn's modeled dipole is aligned with its spin axis, so all four modes give the same result for a given orbital position and polarity.</p>
       <p>Each factor is evaluated before averaging, at a fixed orbit position. Away and Toward hold polarity fixed through the spin; Best case takes whichever polarity is more favourable at each phase. The green B<sub>Y</sub> arrow shows that polarity for the displayed phase only. It is not a forecast of the solar wind polarity.</p>
       <p>The gold dayside arrow is the modeled field projected perpendicular to the Sun&ndash;planet line. At Earth it points toward geomagnetic north; at Saturn it points roughly south. The green arrow's angle to the gold arrow is the angle compared here. It can exceed 90&deg; without reaching 180&deg;, since B<sub>Y</sub> can only point along one transverse axis.</p>
-      <p>Magnetic N marks the field-outgoing end of the modeled dipole, not a surface dip pole. On Earth that end is near geographic south. The Arctic geomagnetic north direction is still the reference for the GSM clock angle. In a spin summary N shows a reference phase (Earth uses the displayed time); in Fixed phase it follows the slider. The field overlay traces published internal fields only, without solar-wind distortion or external currents.</p>
+      <p>Magnetic N marks the field-outgoing end of the modeled dipole, not a surface dip pole. On Earth that end is near geographic south. The Arctic geomagnetic north direction is still the reference for the GSM clock angle. In a spin summary N shows a reference phase (Earth uses the displayed time); in Fixed phase it follows the slider. Small arrows on closed field lines point along the modeled field. The overlay shows internal fields only, without solar-wind distortion or external currents.</p>
     </details>
     <div class="credits">
       <strong>Scientific sources</strong>
@@ -144,6 +146,8 @@
       <a href="https://ssd.jpl.nasa.gov/planets/eph_export.html">JPL DE440 ephemeris</a>
       <a href="https://www.ncei.noaa.gov/products/wandering-geomagnetic-poles">NOAA WMM2025</a>
       <a href="https://www.ncei.noaa.gov/products/international-geomagnetic-reference-field">IGRF-14 internal field</a>
+      <a href="https://doi.org/10.1029/2021JE007055">Juno JRM33 internal field</a>
+      <a href="https://www.jpl.nasa.gov/images/pia00701-jupiters-main-ringring-halo/">Galileo Jupiter main ring</a>
       <a href="https://doi.org/10.1016/j.icarus.2019.113541">Cao et al. (Cassini dipole)</a>
       <a href="https://doi.org/10.1126/science.aat5434">Cassini 11 internal field</a>
       <a href="https://doi.org/10.1029/JA092iA13p15329">Voyager Q3 internal field</a>

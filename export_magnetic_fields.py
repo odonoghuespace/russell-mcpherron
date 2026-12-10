@@ -13,6 +13,7 @@ from scipy.special import assoc_legendre_p_all, factorial
 
 MODELS = {
     "earth": ("IGRF-14 (2025)", 6371.2, 6378.137, 0.99665, None, 13, -1),
+    "jupiter": ("Juno JRM33", 71492, 71492, 66854 / 71492, "jrm33", 13, 1),
     "saturn": ("Cassini 11", 60268, 60268, 0.902, "cassini11", 12, 1),
     "uranus": ("Voyager Q3", 25600, 25559, 24973 / 25559, "gsfcq3", 2, 1),
     "neptune": ("Voyager O8", 24765, 24764, 24341 / 24764, "gsfco8", 3, 1),
@@ -28,7 +29,8 @@ def coefficients(path, degree, igrf=False):
             continue
         kind, n, m = parts[:3]
         n, m = int(n), int(m)
-        (g if kind == "g" else h)[m, n] = float(parts[-2] if igrf else parts[3])
+        if n <= degree:
+            (g if kind == "g" else h)[m, n] = float(parts[-2] if igrf else parts[3])
     return g, h
 
 
@@ -89,6 +91,7 @@ def trace_model(g, h, reference_ratio, flattening, pole_sign):
         for longitude in np.linspace(0, 2*np.pi, 8, endpoint=False):
             seed = radius*(u*np.cos(longitude) + v*np.sin(longitude))
             back, forward = trace(seed, -1), trace(seed, 1)
+            # Vertex order follows +B, including the reversed backward trace.
             paths.append(np.vstack((back[:0:-1], forward)).round(5).tolist())
     return {"pole": pole.tolist(), "paths": paths}
 
@@ -97,11 +100,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("igrf_table", type=Path)
     parser.add_argument("coefficient_root", type=Path)
+    parser.add_argument("--planet", choices=MODELS, help="Update only one planet")
     args = parser.parse_args()
-    data = {}
-    for key, (name, a, equator, flat, file, degree, sign) in MODELS.items():
+    output = Path(__file__).with_name("magnetic-fields.json")
+    data = json.loads(output.read_text(encoding="ascii")) if args.planet else {}
+    keys = (args.planet,) if args.planet else MODELS
+    for key in keys:
+        name, a, equator, flat, file, degree, sign = MODELS[key]
         path = args.coefficient_root / key / f"{file}.dat" if file else args.igrf_table
         g, h = coefficients(path, degree, igrf=file is None)
         data[key] = {"name": name, **trace_model(g, h, a/equator, flat, sign)}
-    Path(__file__).with_name("magnetic-fields.json").write_text(
+    output.write_text(
         json.dumps(data, separators=(",", ":")) + "\n", encoding="ascii")
