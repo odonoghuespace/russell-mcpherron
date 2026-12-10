@@ -42,10 +42,13 @@ angular momentum, while the northern season labels use IAU north. The
 46.9°, respectively. The pink dipole sweep shows possible directions of a
 centered dipole moment, not the full off-centre, multipolar magnetic field.
 At each date, the selected metric is calculated for 360 equally spaced spin
-phases before taking its mean and range. The orbital geometry and transverse
+phases. Choose the mean across the full rotation, the maximum at any phase,
+or the highest mean of any continuous half-rotation (including windows
+that cross the phase origin). The spin range always covers the full
+rotation. The orbital geometry and transverse
 IMF stay fixed for the calculation. Away and Toward hold polarity fixed;
 Best case chooses the better polarity at each phase. This isolates the
-rotation-averaged seasonal geometry, not actual solar-wind conditions. The exporter is
+seasonal geometry, not actual solar-wind conditions or heating. The exporter is
 `python export_ice_giants.py <kernel-root> 2045-12-31`.
 
 Giant planet maps by [Solar System Scope](https://www.solarsystemscope.com/textures/),
@@ -67,7 +70,8 @@ versions are illustrative analogues referenced to the modeled dayside field.
 
 Earth shows the daily range and colours the orbit by each UTC day's
 peak value. Saturn uses the current sampled value; Uranus and Neptune use the
-rotation mean and display the spin range. Best case marks
+selected spin summary for orbit colours and jumps, and display the full spin
+range. Best case marks
 two seasonal peaks and two troughs for Earth and Saturn. For the ice giants,
 or when one polarity is selected, the jumps mark the highest and lowest
 values. In Original R–M the trough jumps to the first date with zero

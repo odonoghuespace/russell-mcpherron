@@ -41,6 +41,9 @@
   };
   let ep = earthData, selected = 'earth', isEarth = true, isIceGiant = false;
   let polarity = 0, scoreMode = 'lockwood';
+  let rotationMode = 'mean';
+  const rotationLabels = { mean: 'Rotation mean', max: 'Rotation max', half: 'Best half-rotation' };
+  const rotationSuffixes = { mean: 'mean', max: 'max', half: 'best half-spin' };
   let spin, north, iceProjections, iceStats;
   let orbit, last;
   const globeBase = new THREE.Quaternion();
@@ -258,10 +261,14 @@
       });
     });
   }
-  function summarizeIceRotation(projections) {
+  function summarizeIceRotation(projections, values) {
     let sum = 0, count = 0, low = 1, high = -1, minAbs = 1, maxAbs = 0;
-    for (const projection of projections) {
-      if (!Number.isFinite(projection)) continue;
+    for (let i = 0; i < projections.length; i++) {
+      const projection = projections[i];
+      if (!Number.isFinite(projection)) {
+        values[i] = NaN;
+        continue;
+      }
       const abs = Math.abs(projection);
       minAbs = Math.min(minAbs, abs);
       maxAbs = Math.max(maxAbs, abs);
@@ -269,13 +276,31 @@
       const cosine = polarity === 0 ? -abs : -polarity*projection;
       low = Math.min(low, cosine);
       high = Math.max(high, cosine);
-      sum += metricFromCosine(cosine);
+      values[i] = metricFromCosine(cosine);
+      sum += values[i];
       count++;
+    }
+    const mean = sum/count;
+    const range = [metricFromCosine(high), metricFromCosine(low)];
+    const max = range[1];
+    const windowSize = values.length / 2;
+    let windowSum = 0, windowCount = 0, bestHalf = mean;
+    function addPhase(index, sign) {
+      const value = values[index];
+      if (!Number.isFinite(value)) return;
+      windowSum += sign*value;
+      windowCount += sign;
+    }
+    for (let i = 0; i < windowSize; i++) addPhase(i, 1);
+    // Slide through the full circle, including windows across the phase origin.
+    for (let start = 0; start < values.length; start++) {
+      if (windowCount) bestHalf = Math.max(bestHalf, windowSum/windowCount);
+      addPhase(start, -1);
+      addPhase((start+windowSize)%values.length, 1);
     }
     const degrees = THREE.MathUtils.radToDeg;
     return {
-      mean: sum/count,
-      range: [metricFromCosine(high), metricFromCosine(low)],
+      mean, max, half: Math.min(bestHalf, max), range,
       clock: [degrees(Math.acos(high)), degrees(Math.acos(low))],
       tilt: [degrees(Math.asin(minAbs)), degrees(Math.asin(maxAbs))],
     };
@@ -358,10 +383,13 @@
         .normalize().multiplyScalar(polarity));
     }
   }
-  function setOrbitAnnotations() {
+  function setOrbitAnnotations(refreshIceStats = true) {
     const declination = orbit.map(pos => -pos.clone().normalize().dot(north));
-    if (isIceGiant) iceStats = iceProjections.map(summarizeIceRotation);
-    const scores = isIceGiant ? iceStats.map(stat => stat.mean)
+    if (isIceGiant && refreshIceStats) {
+      const values = new Float64Array(phaseCount);
+      iceStats = iceProjections.map(projections => summarizeIceRotation(projections, values));
+    }
+    const scores = isIceGiant ? iceStats.map(stat => stat[rotationMode])
       : ep.days.map((_, index) => metricValue(clockAngles(index).at(-1)));
     function extremum(values, direction) {
       return values.reduce((best, value, i) =>
@@ -414,7 +442,8 @@
         event.badge.textContent = title.split(' ').slice(1).join(' ').replace(/^./, s => s.toUpperCase());
       }
       const metric = isClock
-        ? (isEarth ? ' · daily peak ' : isIceGiant ? ' · rotation mean ' : ' · ') + formatMetric(scores[event.index])
+        ? (isEarth ? ' · daily peak ' : isIceGiant ? ' · ' + rotationLabels[rotationMode].toLowerCase() + ' ' : ' · ') +
+          formatMetric(scores[event.index])
         : '';
       const tied = event === trough1 && polarity !== 0 && scoreMode === 'original' &&
         scores[event.index] === 0 ? ' (first date with zero opposing fraction)' : '';
@@ -432,7 +461,7 @@
         : 'IMF orientation factor';
     const capitalizedLabel = metricLabel[0].toUpperCase() + metricLabel.slice(1);
     $('scaleTitle').textContent = (isEarth ? 'Daily peak ' + metricLabel :
-      isIceGiant ? 'Rotation mean: ' + metricLabel : capitalizedLabel) +
+      isIceGiant ? rotationLabels[rotationMode] + ': ' + metricLabel : capitalizedLabel) +
       (!isEarth && scoreMode !== 'angle' ? ' (analogue)' : '') +
       ' · ' + (polarity === 0 ? 'Best case' : polarity > 0 ? 'Away' : 'Toward');
     $('scoreRow').hidden = scoreMode === 'angle';
@@ -442,7 +471,7 @@
       ? 'Opposing component divided by the transverse field strength. '
       : 'sin⁴(θ/2), the unitless angular weighting in Lockwood et al., Eq. 2. ') +
       (isEarth ? 'Range over this UTC day.' : isIceGiant
-        ? 'Illustrative analogue: mean over 360 equally spaced spin phases with the orbit and IMF fixed.'
+        ? 'Illustrative analogue: selected summary of 360 equally spaced spin phases with the orbit and IMF fixed.'
         : 'Illustrative analogue, not a calibrated coupling model.');
   }
   function drawOrbitGuide(width, height) {
@@ -601,11 +630,11 @@
     const clocks = clockAngles(frame);
     const clockRange = clocks.map(value => value.toFixed(1)).join('–') + '°';
     $('clockAngle').textContent = isIceGiant && scoreMode === 'angle'
-      ? formatMetric(iceStats[frame].mean) + ' mean (' + clockRange + ')' : clockRange;
+      ? formatMetric(iceStats[frame][rotationMode]) + ' ' + rotationSuffixes[rotationMode] + ' (' + clockRange + ')' : clockRange;
     if (scoreMode !== 'angle') {
       if (isIceGiant) {
-        const { mean, range } = iceStats[frame];
-        $('couplingScore').textContent = formatMetric(mean) + ' mean';
+        const { range } = iceStats[frame];
+        $('couplingScore').textContent = formatMetric(iceStats[frame][rotationMode]) + ' ' + rotationSuffixes[rotationMode];
         $('couplingRange').textContent = range.map(formatMetric).join('–') + ' spin range';
       } else {
         $('couplingScore').textContent = [...new Set(clocks.map(angle => formatMetric(metricValue(angle))))].join('–');
@@ -678,6 +707,16 @@
       dirty = true;
     });
   }
+  const rotationModes = Object.keys(rotationLabels);
+  for (const mode of rotationModes) {
+    $('spin-' + mode).addEventListener('click', () => {
+      if (!isIceGiant || rotationMode === mode) return;
+      rotationMode = mode;
+      for (const option of rotationModes) $('spin-' + option).setAttribute('aria-pressed', String(option === mode));
+      setOrbitAnnotations(false);
+      dirty = true;
+    });
+  }
   $('spiralToggle').addEventListener('change', () => {
     $('spiralLabel').hidden = !$('spiralToggle').checked;
     dirty = true;
@@ -726,6 +765,7 @@
     ep = data;
     isEarth = key === 'earth';
     isIceGiant = Boolean(data.dipole_tilt);
+    $('rotationOptions').hidden = !isIceGiant;
     spiralFrame = -1;
     const spiralCount = key === 'neptune' ? 3 : key === 'uranus' ? 6 : 12;
     spirals.forEach((line, i) => {
