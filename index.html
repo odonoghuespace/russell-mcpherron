@@ -10,7 +10,7 @@
   <script defer src="saturn-ephemeris.js?v=11"></script>
   <script defer src="ice-giant-ephemeris.js?v=2"></script>
   <script defer src="timeline-plot.js?v=1"></script>
-  <script defer src="viewer.js?v=21"></script>
+  <script defer src="viewer.js?v=22"></script>
 </head>
 <body>
   <header>
@@ -45,7 +45,7 @@
       </div>
       <ul class="legend" id="legend">
         <li class="spin" id="spinLabel">Earth rotation</li>
-        <li class="mag" id="magLabel">Geomagnetic north</li>
+        <li class="mag" id="magLabel">Magnetic N (field out)</li>
         <li class="field" id="fieldLabel" hidden></li>
         <li class="imf"><span id="transverseLabel">[B<sub>Y</sub>]<sub>GSEQ</sub> direction</span><span id="parkerLabel" hidden>Parker spiral IMF</span></li>
         <li class="spiral" id="spiralLabel" hidden>Parker spirals</li>
@@ -60,7 +60,7 @@
         </div>
         <button id="resetOrbit" type="button" aria-label="Reset orbit view" title="Reset orbit view"><i data-lucide="rotate-ccw"></i></button>
       </div>
-      <span id="magNorth" title="Dipole north on the side of the spin axis used by the model" hidden>N</span>
+      <span id="magNorth" title="Field-outgoing end of the modeled dipole" hidden>N</span>
     </section>
     <aside id="orientationPlot" aria-label="Orientation timeline" hidden>
       <canvas id="orientationCanvas" role="img" aria-label="Orientation metric across the full orbit" title="Click the plot to jump to a date"></canvas>
@@ -128,9 +128,9 @@
       <p><strong>Lockwood et al.:</strong> The IMF orientation factor is sin&#8308;(&theta;/2). It weights the direction of the incoming field: 0 at 0&deg;, 0.25 at 90&deg;, and 1 at 180&deg;. Multiply the factor by <i>B</i><sub>YZ</sub> to get the effective IMF <i>B</i><sub>G</sub> in Eq. 2. A factor of 0.25 does not mean that a quarter of the field points south or reconnects.</p>
       <p>The incoming clock angle is not the local angle at the magnetopause. As the field drapes around Earth, local angles vary and reconnection can occur even without a southward incoming component. Neither readout is a measured reconnection rate. All giant-planet values are illustrative analogues.</p>
       <p>For every planet, <strong>Mean</strong> averages across a full spin, <strong>Max</strong> takes the single highest value, and <strong>Best half-rotation</strong> takes the highest average across any continuous half-spin. The orbit colours and jump dates use the selected summary; the spin range always covers the full rotation. These are geometry summaries, not predictions of heating.</p>
-      <p><strong>Fixed phase</strong> compares the same chosen phase at every point in the orbit. At 0&deg;, the reference magnetic axis leans as close to the Sun as possible. <strong>Rotate</strong> animates that phase at the current orbital date. The pink arrow shows the selected direction; in the other modes, the pink circle traces the full sweep. Saturn's modeled dipole is aligned with its spin axis, so all four modes give the same result for a given orbital position and polarity.</p>
+      <p><strong>Fixed phase</strong> compares the same chosen phase at every point in the orbit. At 0&deg;, the reference magnetic axis leans as close to the Sun as possible. For Earth that reference is geomagnetic north, opposite the pink N arrow. <strong>Rotate</strong> animates that phase at the current orbital date. The pink circle traces the full sweep. Saturn's modeled dipole is aligned with its spin axis, so all four modes give the same result for a given orbital position and polarity.</p>
       <p>Each factor is evaluated before averaging, at a fixed orbit position. Away and Toward hold polarity fixed through the spin; Best case takes whichever polarity is more favourable at each phase.</p>
-      <p>Magnetic N marks the modeled north dipole axis, not a surface dip pole or a field-flow arrow. In a spin summary it shows a reference phase (Earth uses the displayed time); in Fixed phase it follows the slider. The field overlay traces published internal fields only, without solar-wind distortion or external currents.</p>
+      <p>Magnetic N marks the field-outgoing end of the modeled dipole, not a surface dip pole. On Earth that end is near geographic south. The Arctic geomagnetic north direction is still the reference for the GSM clock angle. In a spin summary N shows a reference phase (Earth uses the displayed time); in Fixed phase it follows the slider. The field overlay traces published internal fields only, without solar-wind distortion or external currents.</p>
     </details>
     <div class="credits">
       <strong>Scientific sources</strong>

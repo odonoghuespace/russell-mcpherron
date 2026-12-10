@@ -109,7 +109,7 @@
   const fieldLines = new THREE.Group();
   let fieldModels, fieldRequest;
   const fieldObjects = new Map();
-  const northDirection = new THREE.Vector3();
+  const referenceMagDirection = new THREE.Vector3();
   const dipoleSweep = new THREE.Group();
   const imfAxis = axis(1.52, .016, colors.imf, true);
   const parkerArrow = axis(1.52, .016, colors.imf);
@@ -621,13 +621,15 @@
   }
   function updateMagneticScene(active, width, height) {
     if (dipoleTilt === 0) {
-      northDirection.copy(spin);
+      referenceMagDirection.copy(spin);
     } else if (isEarth && rotationMode !== 'fixed') {
-      northDirection.copy(v(ep.mag[frame])).normalize();
+      referenceMagDirection.copy(v(ep.mag[frame])).normalize();
     } else {
       const phase = rotationMode === 'fixed' ? 2*Math.PI*spinPhase/phaseCount : 0;
-      dipoleDirection(frame, Math.cos(phase), Math.sin(phase), northDirection);
+      dipoleDirection(frame, Math.cos(phase), Math.sin(phase), referenceMagDirection);
     }
+    // Earth's GSM reference is geomagnetic north, opposite its dipole moment.
+    const northDirection = referenceMagDirection.clone().multiplyScalar(isEarth ? -1 : 1);
     orient(magAxis, northDirection);
     magAxis.scale.z = dipoleTilt === 0 ? 1.36 : 1;
     const tip = northDirection.clone().multiplyScalar(planet.scale.x*(northArrowLength*magAxis.scale.z+.13))
@@ -641,12 +643,12 @@
     fieldLines.visible = $('fieldToggle').checked && fieldObjects.has(selected);
     if (!fieldLines.visible) return;
     const { pole, object } = fieldObjects.get(selected);
-    // Align model longitude with the displayed dipole azimuth. The Voyager
-    // Uranus model's +Z is the spin vector, opposite to IAU north.
+    // Match the overlay's reference pole (geomagnetic north at Earth).
+    // The Voyager Uranus model's +Z is the spin vector, opposite to IAU north.
     fieldLines.quaternion.setFromUnitVectors(z, spin);
     if (dipoleTilt > 0) {
       const initial = pole.clone().setZ(0).normalize().applyQuaternion(fieldLines.quaternion);
-      const target = northDirection.clone().addScaledVector(spin, -northDirection.dot(spin)).normalize();
+      const target = referenceMagDirection.clone().addScaledVector(spin, -referenceMagDirection.dot(spin)).normalize();
       const longitude = Math.atan2(spin.dot(initial.clone().cross(target)), initial.dot(target));
       fieldLines.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(spin, longitude));
     }
@@ -910,9 +912,11 @@
     $('rotate').disabled = !tilted;
     $('phaseValue').textContent = tilted ? spinPhase + '°' : 'Aligned';
     dipoleSweep.visible = tilted && !fixed;
-    $('magLabel').textContent = 'Magnetic north (N)';
-    $('magLabel').title = !tilted ? 'Aligned with the spin axis.' : fixed ? 'North dipole axis at the selected phase.' :
-      'North dipole axis at the reference phase; the pink sweep spans all phases.';
+    $('magLabel').textContent = 'Magnetic N (field out)';
+    $('magLabel').title = isEarth ? 'Field-outgoing dipole pole near geographic south; opposite geomagnetic north (GSM).' :
+      !tilted ? 'Field-outgoing dipole pole, aligned with the spin axis.' :
+        fixed ? 'Field-outgoing dipole pole at the selected phase.' :
+          'Field-outgoing dipole pole at the reference phase; the pink sweep spans all phases.';
   }
   $('spiralToggle').addEventListener('change', () => {
     $('spiralLabel').hidden = !$('spiralToggle').checked;
@@ -1009,7 +1013,7 @@
         part.material.depthWrite = false;
       }
       dipoleSweep.add(edge, ...spokes);
-      orient(dipoleSweep, spin);
+      orient(dipoleSweep, isEarth ? spin.clone().negate() : spin);
     }
     setOrbitAnnotations();
     orient(spinAxis, spin);

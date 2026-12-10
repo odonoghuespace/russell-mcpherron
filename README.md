@@ -46,9 +46,9 @@ summary. At each orbital position the selected metric is calculated for 360
 equally spaced spin phases. Choose the mean across the full rotation, the maximum at any phase,
 or the highest mean of any continuous half-rotation (including windows
 that cross the phase origin). Fixed phase instead uses the slider to compare
-the same Sun-relative spin phase throughout the orbit; 0° leans the dipole
-toward the Sun as far as possible. The pink arrow shows that direction
-instead of the full dipole sweep. The spin range always covers the full
+the same Sun-relative spin phase throughout the orbit. At 0° the reference
+magnetic axis leans toward the Sun as far as possible. At Earth this reference
+is geomagnetic north, opposite the pink N arrow. The spin range always covers the full
 rotation, including in Fixed phase. Rotate in Fixed phase animates the
 planet's spin at the current orbital position; the date does not advance.
 Saturn's aligned dipole has no spin
@@ -66,8 +66,9 @@ In Orbit view, drag to rotate around the selected Earth or Sun, and scroll or
 pinch to zoom. By default the selected planet stays centered as it moves. Reset
 restores the selected object's starting camera angle and zoom.
 
-Magnetic N marks the north side of the modeled dipole axis, not a surface
-dip pole or the direction of field flow. In aggregate spin modes it shows a
+Magnetic N marks the field-outgoing end of the modeled dipole, not a surface
+dip pole. At Earth it points near geographic south, while the GSM clock
+angle still uses Arctic geomagnetic north. In aggregate spin modes it shows a
 reference phase (Earth uses the displayed time); in Fixed phase it follows
 the slider. **Magnetic field** traces intrinsic spherical-harmonic models:
 [IGRF-14 (2025)](https://www.ncei.noaa.gov/products/international-geomagnetic-reference-field)
