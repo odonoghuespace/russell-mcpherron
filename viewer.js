@@ -77,7 +77,7 @@
       return v([radius * Math.cos(angle), radius * Math.sin(angle), 0]);
     }), color, true);
   }
-  function axis(length, width, color, both = false) {
+  function axis(length, width, color) {
     const group = new THREE.Group();
     const shaft = mesh(new THREE.CylinderGeometry(width, width, length - width*4, 12), color);
     const head = mesh(new THREE.ConeGeometry(width*2.8, width*4, 18), color);
@@ -87,11 +87,6 @@
     head.position.z = length - width*2;
     half.add(shaft, head);
     group.add(half);
-    if (both) {
-      const reverse = half.clone();
-      reverse.rotation.x = Math.PI;
-      group.add(reverse);
-    }
     return group;
   }
   function orient(group, direction) {
@@ -111,10 +106,9 @@
   const fieldObjects = new Map();
   const referenceMagDirection = new THREE.Vector3();
   const dipoleSweep = new THREE.Group();
-  const imfAxis = axis(1.52, .016, colors.imf, true);
-  const parkerArrow = axis(1.52, .016, colors.imf);
+  const imfArrow = axis(1.52, .016, colors.imf);
   spinAxis.add(rim(.76, colors.spin));
-  planet.add(globe, spinAxis, magAxis, dipoleSweep, fieldLines, imfAxis, parkerArrow);
+  planet.add(globe, spinAxis, magAxis, dipoleSweep, fieldLines, imfArrow);
   const saturnRings = new THREE.Group();
   for (const [inner, outer, color] of [
     [74658, 91975, 0x786654], [91975, 117580, 0xb6a48a],
@@ -387,12 +381,23 @@
       previousGeometry.dispose();
       spiralFrame = frame;
     }
-    imfAxis.visible = polarity === 0;
-    parkerArrow.visible = polarity !== 0;
+    return winding*au;
+  }
+  function updateImfArrow(outward, yDirection, winding) {
     if (polarity) {
-      orient(parkerArrow, outward.clone().addScaledVector(yDirection, winding*au)
+      imfArrow.visible = true;
+      orient(imfArrow, outward.clone().addScaledVector(yDirection, winding)
         .normalize().multiplyScalar(polarity));
+      return;
     }
+    // Use the same dipole polarity convention as clockCosine().
+    const projection = referenceMagDirection.dot(yDirection) * (isEarth ? 1 : -1);
+    const defined = referenceMagDirection.clone().cross(outward).lengthSq() >= 1e-14;
+    const sign = defined && Math.abs(projection) > 1e-8 ? -Math.sign(projection) : 0;
+    imfArrow.visible = sign !== 0;
+    if (sign) orient(imfArrow, yDirection.clone().multiplyScalar(sign));
+    $('favouredSign').textContent = sign > 0 ? '+' : sign < 0 ? '−' : '';
+    $('favouredNote').textContent = sign ? ' favoured' : defined ? ' (tie)' : ' (undefined)';
   }
   function setOrbitAnnotations(refreshSpinStats = true) {
     const declination = orbit.map(pos => -pos.clone().normalize().dot(north));
@@ -724,8 +729,8 @@
       }
     }
     const yDirection = v(ep.gseq_y[frame]).normalize();
-    orient(imfAxis, yDirection);
-    updateSpiral(pos, sunward.clone().negate(), yDirection);
+    const outward = sunward.clone().negate();
+    const winding = updateSpiral(pos, outward, yDirection);
     overview.visible = isOrbit;
     faintOrbit.visible = !isOrbit;
     planet.scale.setScalar(isOrbit ? 3.5 : 1);
@@ -761,6 +766,7 @@
     active.updateProjectionMatrix();
     active.updateMatrixWorld();
     updateMagneticScene(active, width, height);
+    updateImfArrow(outward, yDirection, winding);
     const day = ep.days[frame];
     const hour = isEarth ? String(ep.utc_slots[frame] * 3).padStart(2, '0') + ':00' : '';
     const date = formatted(day) + (hour ? ' ' + hour : '') + ' UTC';

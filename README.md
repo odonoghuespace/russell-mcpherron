@@ -19,8 +19,11 @@ the planet's heliographic latitude, with the one through the planet highlighted.
 There are 12 guides at Earth and Saturn, 6 at Uranus and 3 at Neptune.
 Uranus and Neptune have 721 and 1441 vertices per guide, respectively, to
 resolve their longer winding curves. The guides use 400 km/s radial wind and a fixed solar rotation
-rate. Their winding does not change with polarity; the full field arrow reverses. The baseline
-double-headed arrow shows only the transverse direction.
+rate. Their winding does not change with polarity; the full field arrow
+reverses between Away and Toward. Best case shows a single transverse
+B_Y arrow for whichever sign most opposes the displayed dayside field.
+The arrow tracks the displayed phase, even when the plot summarizes an
+entire spin. It is not a forecast of the incoming polarity.
 The geomagnetic axis comes from the
 WMM2025 centered dipole; Earth
 positions use JPL DE440s. The solar pole is the IAU J2000 direction. The overview
