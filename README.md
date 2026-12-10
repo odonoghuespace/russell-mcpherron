@@ -32,7 +32,7 @@ The angle is the analogous geometry in a Saturn-centered frame, not a model
 of measured Saturnian solar-wind coupling. There is no modeled spin-phase
 variation in the angle. The texture's longitude is fixed rather than showing
 an aliased sequence of the many thousands of daily rotations.
-Uranus and Neptune each cover one mean sidereal orbit ending 10-Dec-2026.
+Uranus and Neptune each cover one mean sidereal orbit ending 31-Dec-2045.
 Their positions use JPL DE440s system barycentres. Their spin axes and radii
 come from NAIF pck00011. Uranus rotates retrograde: its rotation arrow shows
 angular momentum, while the northern season labels use IAU north. The
@@ -42,7 +42,7 @@ full off-centre, multipolar magnetic field. Set Spin phase to change the
 magnetic longitude relative to the Sun (0° is closest to the Sun). Holding
 that phase fixed isolates seasonal changes. The date does not predict
 actual spin phase or solar-wind conditions. The exporter is
-`python export_ice_giants.py <kernel-root> 2026-12-10`.
+`python export_ice_giants.py <kernel-root> 2045-12-31`.
 
 Giant planet maps by [Solar System Scope](https://www.solarsystemscope.com/textures/),
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), mapped onto oblate
