@@ -37,9 +37,6 @@ button[aria-pressed="true"] { background: #26483d; border-color: #74bf9e; }
 .scoring-controls { gap: 8px 22px; padding-bottom: 3px; }
 .polarity-options, .metric-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .metric-options button { min-height: 32px; }
-.phase-control { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; }
-.phase-control input { width: 108px; accent-color: #70dba6; }
-.phase-control output { min-width: 4ch; text-align: end; font-variant-numeric: tabular-nums; }
 .spiral-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
 .orbit-tools { position: absolute; z-index: 1; right: 16px; bottom: 14px; display: flex; gap: 8px; }
 .orbit-tools button { display: grid; place-items: center; width: 40px; height: 36px; padding: 0; }

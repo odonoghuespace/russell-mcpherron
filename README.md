@@ -14,9 +14,11 @@ current three-hour UTC bin. Best case keeps the polarity-independent
 observed IMF polarity. Their clock angles are measured from the local
 dayside dipole field, which is northward at Earth and southward at Saturn.
 The daily ranges use signed projections before taking the extrema.
-The optional Parker guides are twelve idealized field lines spaced around the
-Sun at the planet's heliographic latitude, with the one passing through the
-planet highlighted. They use 400 km/s radial wind and a fixed solar rotation
+The optional Parker guides are idealized field lines spaced around the Sun at
+the planet's heliographic latitude, with the one through the planet highlighted.
+There are 12 guides at Earth and Saturn, 6 at Uranus and 3 at Neptune.
+Uranus and Neptune have 721 and 1441 vertices per guide, respectively, to
+resolve their longer winding curves. The guides use 400 km/s radial wind and a fixed solar rotation
 rate. Their winding does not change with polarity; the full field arrow reverses. The baseline
 double-headed arrow shows only the transverse direction.
 The geomagnetic axis comes from the
@@ -37,11 +39,13 @@ Their positions use JPL DE440s system barycentres. Their spin axes and radii
 come from NAIF pck00011. Uranus rotates retrograde: its rotation arrow shows
 angular momentum, while the northern season labels use IAU north. The
 [Voyager-based dipole tilts](https://doi.org/10.1029/95JE03437) are 58.6° and
-46.9°, respectively. The display shows a centered dipole moment, not the
-full off-centre, multipolar magnetic field. Set Spin phase to change the
-magnetic longitude relative to the Sun (0° is closest to the Sun). Holding
-that phase fixed isolates seasonal changes. The date does not predict
-actual spin phase or solar-wind conditions. The exporter is
+46.9°, respectively. The pink dipole sweep shows possible directions of a
+centered dipole moment, not the full off-centre, multipolar magnetic field.
+At each date, the selected metric is calculated for 360 equally spaced spin
+phases before taking its mean and range. The orbital geometry and transverse
+IMF stay fixed for the calculation. Away and Toward hold polarity fixed;
+Best case chooses the better polarity at each phase. This isolates the
+rotation-averaged seasonal geometry, not actual solar-wind conditions. The exporter is
 `python export_ice_giants.py <kernel-root> 2045-12-31`.
 
 Giant planet maps by [Solar System Scope](https://www.solarsystemscope.com/textures/),
@@ -62,7 +66,8 @@ Lockwood. Neither readout is a measured reconnection rate. Giant-planet
 versions are illustrative analogues referenced to the modeled dayside field.
 
 Earth shows the daily range and colours the orbit by each UTC day's
-peak value; the giant planets use the current sampled value. Best case marks
+peak value. Saturn uses the current sampled value; Uranus and Neptune use the
+rotation mean and display the spin range. Best case marks
 two seasonal peaks and two troughs for Earth and Saturn. For the ice giants,
 or when one polarity is selected, the jumps mark the highest and lowest
 values. In Original R–M the trough jumps to the first date with zero

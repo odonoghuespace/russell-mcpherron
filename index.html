@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Russell–McPherron Effect</title>
-  <link rel="stylesheet" href="viewer.css?v=13">
+  <link rel="stylesheet" href="viewer.css?v=14">
   <script defer src="vendor/lucide.min.js"></script>
   <script defer src="ephemeris.js?v=11"></script>
   <script defer src="saturn-ephemeris.js?v=11"></script>
   <script defer src="ice-giant-ephemeris.js?v=2"></script>
-  <script defer src="viewer.js?v=16"></script>
+  <script defer src="viewer.js?v=17"></script>
 </head>
 <body>
   <header>
@@ -36,6 +36,7 @@
         </div>
         <div class="metric geometry-note" title="The clock angle describes orientation, not the rate of reconnection.">180° = most favourable orientation</div>
         <div id="scoreRow" class="metric" hidden><span id="scoreLabel"></span> <strong id="couplingScore"></strong></div>
+        <div id="couplingRange" class="metric geometry-note" title="Minimum and maximum over one planetary rotation." hidden></div>
         <div class="metric"><span id="angleLabel">GSEQ–GSM rotation |γ|</span> <strong id="angle"></strong></div>
         <div class="metric geometry-note" id="gammaNote" title="For the favourable IMF polarity.">Larger |γ| = more favourable</div>
         <div id="latitudeRow" class="metric" hidden>Heliographic latitude <strong id="latitude"></strong></div>
@@ -76,10 +77,6 @@
         <button type="button" id="score-original" aria-pressed="false" title="Original Russell&ndash;McPherron model: count only the southward component at Earth">Original R&ndash;M</button>
         <button type="button" id="score-lockwood" aria-pressed="true" title="Lockwood et al.: IMF orientation factor sin&#8308;(&theta;/2)">Lockwood sin&#8308;</button>
       </div>
-      <label id="phaseControl" class="phase-control" hidden
-             title="0&deg; puts the tilted dipole closest to the Sun. Hold this relative phase fixed to compare seasons; it is not a dated magnetic longitude.">
-        Spin phase <input type="range" id="spinPhase" min="0" max="359" value="0" step="1"> <output id="phaseValue" for="spinPhase">0&deg;</output>
-      </label>
     </div>
     <div class="controls">
       <button id="play" class="icon" aria-label="Play" title="Play"><i data-lucide="play"></i></button>
@@ -106,12 +103,14 @@
       <summary>What the orientation factor means</summary>
       <p><strong>Original R&ndash;M:</strong> The southward IMF fraction is the southward component <i>B</i><sub>S</sub> divided by the transverse field strength <i>B</i><sub>YZ</sub>. It is zero for a sideways or northward incoming field.</p>
       <p><strong>Lockwood et al.:</strong> The IMF orientation factor is sin&#8308;(&theta;/2). It weights the direction of the incoming field: 0 at 0&deg;, 0.25 at 90&deg;, and 1 at 180&deg;. Multiply the factor by <i>B</i><sub>YZ</sub> to get the effective IMF <i>B</i><sub>G</sub> in Eq. 2. A factor of 0.25 does not mean that a quarter of the field points south or reconnects.</p>
-      <p>The incoming clock angle is not the local angle at the magnetopause. As the field drapes around Earth, local angles vary and reconnection can occur even without a southward incoming component. Neither readout is a measured reconnection rate. All giant-planet values are illustrative analogues. Uranus and Neptune use centered, tilted dipoles; spin phase is set relative to the Sun and held fixed through each orbit.</p>
+      <p>The incoming clock angle is not the local angle at the magnetopause. As the field drapes around Earth, local angles vary and reconnection can occur even without a southward incoming component. Neither readout is a measured reconnection rate. All giant-planet values are illustrative analogues.</p>
+      <p>For Uranus and Neptune, the orbit colour and jump dates use the mean over one planetary rotation. Each factor is calculated before averaging, at a fixed orbit position. Away and Toward hold polarity fixed through the spin; Best case takes whichever polarity is more favourable at each phase. The pink circle traces the possible dipole directions.</p>
     </details>
     <div class="credits">
       <strong>Scientific sources</strong>
       <a href="https://doi.org/10.1029/ja078i001p00092">Russell &amp; McPherron (original model)</a>
       <a href="https://doi.org/10.1029/2025JA034732">Lockwood et al. (geometry and sin&#8308;)</a>
+      <a href="https://doi.org/10.1029/2021SW002989">Lockwood &amp; McWilliams (averaging)</a>
       <a href="https://doi.org/10.1002/2015JA021464">Component reconnection observations</a>
       <a href="https://ssd.jpl.nasa.gov/planets/eph_export.html">JPL DE440 ephemeris</a>
       <a href="https://www.ncei.noaa.gov/products/wandering-geomagnetic-poles">NOAA WMM2025</a>
