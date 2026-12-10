@@ -3,11 +3,13 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const earthData = window.RM_EPHEMERIS, saturnData = window.RM_SATURN;
+  const iceData = window.RM_ICE_GIANTS;
   function showError(message, error) {
     $('status').textContent = message;
     if (error) console.error(error);
   }
-  if (!earthData?.utc_slots || !earthData.daily_signed_tilt || !saturnData?.signed_tilt) {
+  if (!earthData?.utc_slots || !earthData.daily_signed_tilt || !saturnData?.signed_tilt ||
+      !iceData?.uranus?.dipole_tilt || !iceData?.neptune?.dipole_tilt) {
     showError('The orbital data did not load. Try refreshing this page.');
     return;
   }
@@ -31,7 +33,15 @@
   const v = xyz => new THREE.Vector3(...xyz);
   const z = v([0, 0, 1]);
   const solar = v(earthData.solar).normalize();
-  let ep = earthData, saturn = false, polarity = 0, scoreMode = 'angle';
+  const planets = {
+    earth: { name: 'Earth', data: earthData, texture: window.RM_EARTH, color: 0x3d8fcc },
+    saturn: { name: 'Saturn', data: saturnData, texture: 'saturn.jpg', color: 0xbca581 },
+    uranus: { name: 'Uranus', data: iceData.uranus, texture: 'uranus.jpg', color: 0x94c9cb },
+    neptune: { name: 'Neptune', data: iceData.neptune, texture: 'neptune.jpg', color: 0x5c86c3 },
+  };
+  let ep = earthData, selected = 'earth', isEarth = true, isIceGiant = false;
+  let polarity = 0, scoreMode = 'lockwood', spinPhase = 0;
+  let spin, north, iceFrames, iceSignedTilt;
   let orbit, last;
   const globeBase = new THREE.Quaternion();
   const stage = $('stage');
@@ -105,7 +115,19 @@
     band.material.side = THREE.DoubleSide;
     saturnRings.add(band);
   }
-  planet.add(saturnRings);
+  const ringGroups = { saturn: saturnRings };
+  for (const [key, radii] of Object.entries({
+    uranus: [41837, 42571, 44718, 45661, 47176, 47627, 48300, 51149],
+    neptune: [42000, 53200, 57200, 62933],
+  })) {
+    const group = new THREE.Group();
+    radii.forEach((radius, i) => {
+      group.add(rim(.52*radius/planets[key].data.equatorial_radius,
+        i === radii.length-1 ? 0x50616c : 0x36434d));
+    });
+    ringGroups[key] = group;
+  }
+  planet.add(...Object.values(ringGroups));
   scene.add(planet);
 
   const overview = new THREE.Group();
@@ -202,7 +224,7 @@
     followedFrame = frame;
     navigation.target.copy(earthCentered ? orbit[frame] : v([0, 0, 0]));
     orbitCamera.position.copy(navigation.target).addScaledVector(overviewDir, 266);
-    orbitCamera.zoom = earthCentered ? (saturn ? 6 : 8) : 1;
+    orbitCamera.zoom = earthCentered ? (isEarth ? 8 : 6) : 1;
     orbitCamera.updateProjectionMatrix();
     navigation.update();
     $('focusEarth').setAttribute('aria-pressed', String(earthCentered));
@@ -213,14 +235,34 @@
   function formatted(day) {
     return day.slice(8) + '-' + months[Number(day.slice(5, 7))-1] + '-' + day.slice(0, 4);
   }
+  function iceDipole(index, target) {
+    const { noon, dusk } = iceFrames[index];
+    const tilt = THREE.MathUtils.degToRad(ep.dipole_tilt);
+    const phase = THREE.MathUtils.degToRad(spinPhase);
+    return target.copy(spin).multiplyScalar(Math.cos(tilt))
+      .addScaledVector(noon, Math.sin(tilt)*Math.cos(phase))
+      .addScaledVector(dusk, Math.sin(tilt)*Math.sin(phase));
+  }
+  function updateIcePhase() {
+    const moment = new THREE.Vector3();
+    iceSignedTilt = iceFrames.map(({ sunward, y }, i) => {
+      iceDipole(i, moment);
+      moment.addScaledVector(sunward, -moment.dot(sunward)).normalize();
+      return THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(moment.dot(y), -1, 1)));
+    });
+  }
+  function rotationAngles(index) {
+    if (isEarth) return ep.daily_tilt[ep.days[index]];
+    return [isIceGiant ? Math.abs(iceSignedTilt[index]) : ep.tilt[index]];
+  }
   function clockAngles(index) {
-    const day = ep.days[index];
-    if (polarity === 0) {
-      return (saturn ? [ep.tilt[index]] : ep.daily_tilt[day]).map(a => 90+a);
-    }
-    // Earth and Saturn have opposite dayside dipole-field directions.
-    const signed = saturn ? [ep.signed_tilt[index]] : ep.daily_signed_tilt[day];
-    return signed.map(a => 90 - polarity*(saturn ? -1 : 1)*a).sort((a,b) => a-b);
+    if (polarity === 0) return rotationAngles(index).map(a => 90+a);
+    // The giant-planet vectors are dipole moments; the dayside transverse
+    // dipole field points opposite their projection. Earth's vector already
+    // uses the opposite (geomagnetic north) convention.
+    const signed = isEarth ? ep.daily_signed_tilt[ep.days[index]]
+      : [isIceGiant ? iceSignedTilt[index] : ep.signed_tilt[index]];
+    return signed.map(a => 90 - polarity*(isEarth ? 1 : -1)*a).sort((a,b) => a-b);
   }
   function metricValue(angle) {
     const radians = THREE.MathUtils.degToRad(angle);
@@ -280,8 +322,8 @@
         .normalize().multiplyScalar(polarity));
     }
   }
-  function setOrbitAnnotations(spin) {
-    const declination = orbit.map(pos => -pos.clone().normalize().dot(spin));
+  function setOrbitAnnotations() {
+    const declination = orbit.map(pos => -pos.clone().normalize().dot(north));
     const scores = ep.days.map((_, index) => metricValue(clockAngles(index).at(-1)));
     function extremum(values, direction) {
       return values.reduce((best, value, i) =>
@@ -296,12 +338,13 @@
     }
     summer.index = extremum(declination, 1);
     winter.index = extremum(declination, -1);
+    const twoSeasonalPeaks = polarity === 0 && !isIceGiant;
     for (const event of [peak2, trough2]) {
-      event.disabled = polarity !== 0;
+      event.disabled = !twoSeasonalPeaks;
       $(event.id).hidden = event.disabled;
       if (event.disabled) event.badge.hidden = true;
     }
-    if (polarity === 0) {
+    if (twoSeasonalPeaks) {
       const [a, b] = [...ep.peaks].sort((l, r) => l-r);
       // Search each of the two arcs, including the one across the year boundary.
       function arcExtremum(start, end, sign) {
@@ -325,7 +368,7 @@
       if (event.disabled) continue;
       const date = formatted(ep.days[event.index]);
       const isClock = clockEvents.includes(event);
-      let title = polarity !== 0 && isClock ? event.label.slice(0, -2) : event.label;
+      let title = !twoSeasonalPeaks && isClock ? event.label.slice(0, -2) : event.label;
       if (isClock) {
         if (scoreMode === 'original') title = title.replace('Clock-angle', 'Fraction');
         if (scoreMode === 'lockwood') title = title.replace('Clock-angle', 'Factor');
@@ -333,7 +376,7 @@
         event.badge.textContent = title.split(' ').slice(1).join(' ').replace(/^./, s => s.toUpperCase());
       }
       const metric = isClock
-        ? (saturn ? ' · ' : ' · daily peak ') + formatMetric(scores[event.index])
+        ? (isEarth ? ' · daily peak ' : ' · ') + formatMetric(scores[event.index])
         : '';
       const tied = event === trough1 && polarity !== 0 && scoreMode === 'original' &&
         scores[event.index] === 0 ? ' (first date with zero opposing fraction)' : '';
@@ -347,18 +390,18 @@
       orbitSegments.push({ end, color: Math.round(180*(scores[start]+scores[end])/scale) });
     }
     const metricLabel = scoreMode === 'angle' ? 'clock angle' :
-      scoreMode === 'original' ? (saturn ? 'opposing IMF fraction' : 'southward IMF fraction')
+      scoreMode === 'original' ? (isEarth ? 'southward IMF fraction' : 'opposing IMF fraction')
         : 'IMF orientation factor';
     const capitalizedLabel = metricLabel[0].toUpperCase() + metricLabel.slice(1);
-    $('scaleTitle').textContent = (saturn ? capitalizedLabel : 'Daily peak ' + metricLabel) +
-      (saturn && scoreMode !== 'angle' ? ' (analogue)' : '') +
+    $('scaleTitle').textContent = (isEarth ? 'Daily peak ' + metricLabel : capitalizedLabel) +
+      (!isEarth && scoreMode !== 'angle' ? ' (analogue)' : '') +
       ' · ' + (polarity === 0 ? 'Best case' : polarity > 0 ? 'Away' : 'Toward');
     $('scoreRow').hidden = scoreMode === 'angle';
-    $('scoreLabel').textContent = saturn ? capitalizedLabel + ' (analogue)' : 'Daily ' + metricLabel;
+    $('scoreLabel').textContent = isEarth ? 'Daily ' + metricLabel : capitalizedLabel + ' (analogue)';
     $('scoreRow').title = (scoreMode === 'original'
       ? 'Opposing component divided by the transverse field strength. '
       : 'sin⁴(θ/2), the unitless angular weighting in Lockwood et al., Eq. 2. ') +
-      (saturn ? 'Illustrative Saturn analogue, not a calibrated coupling model.' : 'Range over this UTC day.');
+      (isEarth ? 'Range over this UTC day.' : 'Illustrative analogue, not a calibrated coupling model.');
   }
   function drawOrbitGuide(width, height) {
     ink.clearRect(0, 0, width, height);
@@ -466,9 +509,11 @@
     const sunward = pos.clone().normalize().negate();
     planet.position.copy(pos);
     globe.quaternion.copy(globeBase);
-    if (!saturn) {
+    if (isEarth) {
       globe.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(z, ep.greenwich[frame]));
       orient(magAxis, v(ep.mag[frame]).normalize());
+    } else if (isIceGiant) {
+      orient(magAxis, iceDipole(frame, new THREE.Vector3()).normalize());
     }
     const yDirection = v(ep.gseq_y[frame]).normalize();
     orient(imfAxis, yDirection);
@@ -506,12 +551,12 @@
     }
     active.updateProjectionMatrix();
     const day = ep.days[frame];
-    const hour = saturn ? '' : String(ep.utc_slots[frame] * 3).padStart(2, '0') + ':00';
+    const hour = isEarth ? String(ep.utc_slots[frame] * 3).padStart(2, '0') + ':00' : '';
     const date = formatted(day) + (hour ? ' ' + hour : '') + ' UTC';
     $('date').dateTime = hour ? day + 'T' + hour + 'Z' : day;
     $('date').title = hour ? 'Start of the current three-hour UTC bin' : '';
     $('date').textContent = date;
-    const angles = saturn ? [ep.tilt[frame]] : ep.daily_tilt[day];
+    const angles = rotationAngles(frame);
     $('angle').textContent = angles.map(value => value.toFixed(1)).join('–') + '°';
     const clocks = clockAngles(frame);
     $('clockAngle').textContent = clocks.map(value => value.toFixed(1)).join('–') + '°';
@@ -554,8 +599,7 @@
     dirty = true;
   }
   $('play').addEventListener('click', () => togglePlay());
-  $('earth').addEventListener('click', () => selectPlanet(false));
-  $('saturn').addEventListener('click', () => selectPlanet(true));
+  for (const key of Object.keys(planets)) $(key).addEventListener('click', () => selectPlanet(key));
   $('time').addEventListener('input', event => seek(event.target.value));
   $('close').addEventListener('click', () => switchView(false));
   $('orbit').addEventListener('click', () => switchView(true));
@@ -569,7 +613,7 @@
     $('parkerLabel').hidden = value === 0;
     $('gammaNote').hidden = value !== 0;
     updateScale();
-    setOrbitAnnotations(v(ep.spin).normalize());
+    setOrbitAnnotations();
     dirty = true;
   }
   $('best').addEventListener('click', () => setPolarity(0));
@@ -582,10 +626,18 @@
       scoreMode = mode;
       for (const option of scoreModes) $('score-' + option).setAttribute('aria-pressed', String(option === mode));
       updateScale();
-      setOrbitAnnotations(v(ep.spin).normalize());
+      setOrbitAnnotations();
       dirty = true;
     });
   }
+  $('spinPhase').addEventListener('input', event => {
+    spinPhase = Number(event.target.value);
+    $('phaseValue').textContent = spinPhase + '°';
+    if (!isIceGiant) return;
+    updateIcePhase();
+    setOrbitAnnotations();
+    dirty = true;
+  });
   $('spiralToggle').addEventListener('change', () => {
     $('spiralLabel').hidden = !$('spiralToggle').checked;
     dirty = true;
@@ -612,65 +664,84 @@
     requestAnimationFrame(update);
   }
   const textures = new Map();
-  function useTexture(name, source, fallback) {
+  function useTexture(key, source, fallback) {
     function apply(texture) {
-      if ((saturn ? 'Saturn' : 'Earth') !== name) return;
+      if (selected !== key) return;
       globeMaterial.map = texture;
       globeMaterial.color.set(texture ? 0xffffff : fallback);
       globeMaterial.needsUpdate = true;
       dirty = true;
     }
-    if (textures.has(name)) { apply(textures.get(name)); return; }
+    if (textures.has(key)) { apply(textures.get(key)); return; }
     apply(null);
     new THREE.TextureLoader().load(source, texture => {
       texture.colorSpace = THREE.SRGBColorSpace;
-      textures.set(name, texture);
+      textures.set(key, texture);
       apply(texture);
     });
   }
-  function selectPlanet(useSaturn) {
-    saturn = useSaturn;
-    ep = saturn ? saturnData : earthData;
+  function selectPlanet(key) {
+    selected = key;
+    const { name, data, texture, color } = planets[key];
+    ep = data;
+    isEarth = key === 'earth';
+    isIceGiant = Boolean(data.dipole_tilt);
     spiralFrame = -1;
     orbit = ep.orbit.map(p => v(p).multiplyScalar(ep.scale ?? 60));
     last = orbit.length - 1;
     faintOrbit.geometry.dispose();
     faintOrbit.geometry = new THREE.BufferGeometry().setFromPoints(orbit);
-    const name = saturn ? 'Saturn' : 'Earth';
-    const spin = v(ep.spin).normalize();
-    setOrbitAnnotations(spin);
+    spin = v(ep.spin).normalize();
+    north = key === 'uranus' ? spin.clone().negate() : spin;
+    if (isIceGiant) {
+      iceFrames = orbit.map((position, i) => {
+        const sunward = position.clone().normalize().negate();
+        const y = v(ep.gseq_y[i]).normalize();
+        const noon = sunward.clone().addScaledVector(spin, -sunward.dot(spin));
+        if (noon.lengthSq() < 1e-12) noon.copy(y).cross(spin);
+        noon.normalize();
+        const dusk = spin.clone().cross(noon).normalize();
+        return { sunward, y, noon, dusk };
+      });
+      updateIcePhase();
+    }
+    setOrbitAnnotations();
     orient(spinAxis, spin);
-    orient(saturnRings, spin);
-    globeBase.setFromUnitVectors(z, spin);
-    globe.scale.z = saturn ? 0.902 : 1;
-    saturnRings.visible = saturn;
-    magAxis.visible = !saturn;
-    $('magLabel').hidden = saturn;
-    $('spinLabel').textContent = saturn ? 'Spin and magnetic axis' : 'Earth rotation';
-    $('clockFrame').hidden = saturn;
-    $('clockLabel').parentElement.title = saturn
-      ? 'Referenced to Saturn’s modeled local dayside field, which points southward. 180° means the fields oppose.'
-      : 'Referenced to Earth’s modeled local dayside field, which points northward. 180° means the fields oppose.';
-    $('angleLabel').textContent = saturn ? 'Frame rotation |γ| (Saturn)' : 'Daily GSEQ–GSM rotation |γ|';
+    globeBase.setFromUnitVectors(z, north);
+    globe.scale.z = ep.flattening ?? (key === 'saturn' ? .902 : 1);
+    for (const [id, rings] of Object.entries(ringGroups)) {
+      rings.visible = id === key;
+      if (rings.visible) orient(rings, north);
+    }
+    magAxis.visible = key !== 'saturn';
+    $('magLabel').hidden = key === 'saturn';
+    $('magLabel').textContent = isEarth ? 'Geomagnetic north' : 'Magnetic dipole moment';
+    $('spinLabel').textContent = key === 'saturn' ? 'Spin and magnetic axis' : name + ' rotation';
+    $('spinLabel').title = key === 'uranus' ? 'Angular momentum direction. Uranus rotates retrograde, so its IAU north is opposite this arrow.' : '';
+    $('phaseControl').hidden = !isIceGiant;
+    $('clockFrame').hidden = !isEarth;
+    $('clockLabel').parentElement.title = 'Referenced to the projected dayside dipole field. 180° means the fields oppose.';
+    $('angleLabel').textContent = isEarth ? 'Daily GSEQ–GSM rotation |γ|' : 'Frame rotation |γ|';
+    stage.setAttribute('aria-label', 'Animated ' + name + ' magnetic geometry');
+    renderer.domElement.setAttribute('aria-label', 'Sun–' + name + ' geometry in three dimensions');
     $('subject').textContent = name.toUpperCase() + ' / SOLAR WIND';
-    $('earth').setAttribute('aria-pressed', String(!saturn));
-    $('saturn').setAttribute('aria-pressed', String(saturn));
+    for (const id of Object.keys(planets)) $(id).setAttribute('aria-pressed', String(id === key));
     $('focusEarth').textContent = name;
     $('focusEarth').setAttribute('aria-label', 'Center on ' + name);
     $('time').max = last;
     $('time').setAttribute('aria-label', name + ' orbital date');
     for (const [index, tick] of [...$('ticks').children].entries()) {
       const day = ep.days[Math.round(index * last / 4)];
-      tick.textContent = saturn ? day.slice(0, 4) : months[Number(day.slice(5,7))-1];
+      tick.textContent = isEarth ? months[Number(day.slice(5,7))-1] : day.slice(0, 4);
     }
-    seek(saturn ? 0 : ep.peaks[0]);
+    seek(isEarth ? ep.peaks[0] : isIceGiant ? last : 0);
     resetOrbit(centerOnEarth);
-    useTexture(name, saturn ? 'saturn.jpg' : window.RM_EARTH, saturn ? 0xbca581 : 0x3d8fcc);
+    useTexture(key, texture, color);
   }
   $('status').hidden = true;
   orbitInk.hidden = true;
   $('spiralLabel').hidden = !$('spiralToggle').checked;
   updateScale();
-  selectPlanet(false);
+  selectPlanet('earth');
   requestAnimationFrame(update);
 })();
