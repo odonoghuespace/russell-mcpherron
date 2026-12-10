@@ -107,8 +107,9 @@
   const referenceMagDirection = new THREE.Vector3();
   const dipoleSweep = new THREE.Group();
   const imfArrow = axis(1.52, .016, colors.imf);
+  const daysideArrow = axis(1.40, .015, 0xffcc72);
   spinAxis.add(rim(.76, colors.spin));
-  planet.add(globe, spinAxis, magAxis, dipoleSweep, fieldLines, imfArrow);
+  planet.add(globe, spinAxis, magAxis, dipoleSweep, fieldLines, imfArrow, daysideArrow);
   const saturnRings = new THREE.Group();
   for (const [inner, outer, color] of [
     [74658, 91975, 0x786654], [91975, 117580, 0xb6a48a],
@@ -272,10 +273,13 @@
     sampledSpins.set(selected, result);
     return result;
   }
-  function clockCosine(projection) {
+  function daysideSign() {
     // Earth uses geomagnetic north (dayside field direction). The giants
     // use the dipole moment, opposite to the transverse dayside field.
-    return polarity === 0 ? -Math.abs(projection) : (isEarth ? polarity : -polarity)*projection;
+    return isEarth ? 1 : -1;
+  }
+  function clockCosine(projection) {
+    return polarity === 0 ? -Math.abs(projection) : polarity*daysideSign()*projection;
   }
   function fixedClockCosine(index) {
     return clockCosine(spinProjections[index][dipoleTilt === 0 ? 0 : spinPhase]);
@@ -384,20 +388,28 @@
     return winding*au;
   }
   function updateImfArrow(outward, yDirection, winding) {
+    const dayside = referenceMagDirection.clone().addScaledVector(outward, -referenceMagDirection.dot(outward))
+      .multiplyScalar(daysideSign());
+    const defined = dayside.lengthSq() >= 1e-14;
+    if (defined) dayside.normalize();
+    daysideArrow.visible = defined && $('daysideToggle').checked;
+    $('daysideLabel').hidden = !$('daysideToggle').checked;
+    $('daysideLabel').textContent = defined ? 'Dayside field' : 'Dayside direction undefined';
+    if (daysideArrow.visible) orient(daysideArrow, dayside);
     if (polarity) {
       imfArrow.visible = true;
       orient(imfArrow, outward.clone().addScaledVector(yDirection, winding)
         .normalize().multiplyScalar(polarity));
       return;
     }
-    // Use the same dipole polarity convention as clockCosine().
-    const projection = referenceMagDirection.dot(yDirection) * (isEarth ? 1 : -1);
-    const defined = referenceMagDirection.clone().cross(outward).lengthSq() >= 1e-14;
+    const projection = dayside.dot(yDirection);
     const sign = defined && Math.abs(projection) > 1e-8 ? -Math.sign(projection) : 0;
     imfArrow.visible = sign !== 0;
     if (sign) orient(imfArrow, yDirection.clone().multiplyScalar(sign));
     $('favouredSign').textContent = sign > 0 ? '+' : sign < 0 ? '−' : '';
-    $('favouredNote').textContent = sign ? ' favoured' : defined ? ' (tie)' : ' (undefined)';
+    $('favouredNote').textContent = sign ?
+      ' favoured · ' + THREE.MathUtils.radToDeg(Math.acos(-Math.min(1, Math.abs(projection)))).toFixed(1) + '°'
+      : defined ? ' (tie)' : ' (undefined)';
   }
   function setOrbitAnnotations(refreshSpinStats = true) {
     const declination = orbit.map(pos => -pos.clone().normalize().dot(north));
@@ -736,8 +748,9 @@
     planet.scale.setScalar(isOrbit ? 3.5 : 1);
     $('latitudeRow').hidden = !isOrbit;
     const tall = aspect < 1.25;
+    const compact = width <= 600;
     const viewHeight = isOrbit ? Math.max(137, 168/aspect)
-      : Math.max(tall ? 5.4 : 4.1, ($('fieldToggle').checked ? 4.2 : 3.85)/aspect);
+      : Math.max(compact ? 6.1 : tall ? 5.4 : 4.1, ($('fieldToggle').checked ? 4.2 : 3.85)/aspect);
     const active = isOrbit ? orbitCamera : camera;
     active.left = -viewHeight*aspect/2;
     active.right = -active.left;
@@ -759,7 +772,12 @@
       const latitude = THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(pos.clone().normalize().dot(solar), -1, 1)));
       $('latitude').textContent = (latitude >= 0 ? '+' : '') + latitude.toFixed(2) + '°';
     } else {
+      const padding = compact ? Math.max(0, stage.querySelector('.readout').offsetHeight - 93) : 0;
       const center = pos.clone().addScaledVector(z, tall ? .1 : 0);
+      if (padding) {
+        const screenUp = z.clone().addScaledVector(sunward, -z.dot(sunward)).normalize();
+        center.addScaledVector(screenUp, padding*viewHeight/height);
+      }
       camera.position.copy(center).addScaledVector(sunward, 8);
       camera.lookAt(center);
     }
@@ -778,9 +796,10 @@
     const value = spinMetric(frame);
     const summary = Number.isFinite(value) ? formatMetric(value) + ' ' + rotationSuffixes[rotationMode] : 'Undefined';
     const clockRange = formatRange(clock, angle => angle.toFixed(1)) + '°';
-    const clockContext = clockRange + (dipoleTilt === 0 ? ' aligned dipole' : ' spin range');
+    const clockContext = clockRange + ' spin range';
     $('angle').textContent = formatRange(tilt, angle => angle.toFixed(1)) + '°';
-    $('clockAngle').textContent = scoreMode === 'angle' ? summary + ' (' + clockContext + ')'
+    $('clockAngle').textContent = dipoleTilt === 0 ? clockRange :
+      scoreMode === 'angle' ? summary + ' (' + clockContext + ')'
       : fixed ? formatMetricValue(THREE.MathUtils.radToDeg(Math.acos(fixedClockCosine(frame))), 1, '°') +
         ' (' + clockContext + ')' : clockRange;
     if (scoreMode !== 'angle') {
@@ -929,6 +948,7 @@
     dirty = true;
   });
   $('fieldToggle').addEventListener('change', syncFieldOverlay);
+  $('daysideToggle').addEventListener('change', () => { dirty = true; });
   $('focusEarth').addEventListener('click', () => resetOrbit(true));
   $('focusSun').addEventListener('click', () => resetOrbit(false));
   $('resetOrbit').addEventListener('click', () => resetOrbit(centerOnEarth));

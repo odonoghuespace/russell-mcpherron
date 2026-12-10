@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Russell–McPherron Effect</title>
-  <link rel="stylesheet" href="viewer.css?v=18">
+  <link rel="stylesheet" href="viewer.css?v=19">
   <script defer src="vendor/lucide.min.js"></script>
   <script defer src="ephemeris.js?v=11"></script>
   <script defer src="saturn-ephemeris.js?v=11"></script>
   <script defer src="ice-giant-ephemeris.js?v=2"></script>
   <script defer src="timeline-plot.js?v=1"></script>
-  <script defer src="viewer.js?v=23"></script>
+  <script defer src="viewer.js?v=24"></script>
 </head>
 <body>
   <header>
@@ -46,8 +46,9 @@
       <ul class="legend" id="legend">
         <li class="spin" id="spinLabel">Earth rotation</li>
         <li class="mag" id="magLabel">Magnetic N (field out)</li>
+        <li class="dayside" id="daysideLabel" title="Projected dayside dipole field at the displayed phase. The green transverse IMF is compared against this direction, not the pink pole arrow.">Dayside field</li>
         <li class="field" id="fieldLabel" hidden></li>
-        <li class="imf"><span id="transverseLabel" title="The polarity that gives the most opposing alignment at the displayed phase, not a forecast of the incoming solar wind."><span id="favouredSign"></span>B<sub>Y</sub><span id="favouredNote"></span></span><span id="parkerLabel" hidden>Parker spiral IMF</span></li>
+        <li class="imf"><span id="transverseLabel" title="Favoured transverse polarity and its angle to the gold dayside field at the displayed phase. 180&deg; is antiparallel."><span id="favouredSign"></span>B<sub>Y</sub><span id="favouredNote"></span></span><span id="parkerLabel" hidden>Parker spiral IMF</span></li>
         <li class="spiral" id="spiralLabel" hidden>Parker spirals</li>
       </ul>
       <div id="seasonMarkers" class="season-markers" hidden aria-label="Orbital event markers">
@@ -81,6 +82,7 @@
         <button type="button" id="toward" aria-pressed="false" title="Field points toward the Sun">Toward (−B<sub>Y</sub>)</button>
         <label class="spiral-toggle"><input id="spiralToggle" type="checkbox" checked> Parker spirals</label>
         <label class="spiral-toggle"><input id="fieldToggle" type="checkbox"> Magnetic field</label>
+        <label class="spiral-toggle"><input id="daysideToggle" type="checkbox" checked> Dayside arrow</label>
         <label class="spiral-toggle"><input id="plotToggle" type="checkbox"> Timeline plot</label>
       </div>
       <div class="metric-options" role="group" aria-label="Orbit colour and readout">
@@ -130,6 +132,7 @@
       <p>For every planet, <strong>Mean</strong> averages across a full spin, <strong>Max</strong> takes the single highest value, and <strong>Best half-rotation</strong> takes the highest average across any continuous half-spin. The orbit colours and jump dates use the selected summary; the spin range always covers the full rotation. These are geometry summaries, not predictions of heating.</p>
       <p><strong>Fixed phase</strong> compares the same chosen phase at every point in the orbit. At 0&deg;, the reference magnetic axis leans as close to the Sun as possible. For Earth that reference is geomagnetic north, opposite the pink N arrow. <strong>Rotate</strong> animates that phase at the current orbital date. The pink circle traces the full sweep. Saturn's modeled dipole is aligned with its spin axis, so all four modes give the same result for a given orbital position and polarity.</p>
       <p>Each factor is evaluated before averaging, at a fixed orbit position. Away and Toward hold polarity fixed through the spin; Best case takes whichever polarity is more favourable at each phase. The green B<sub>Y</sub> arrow shows that polarity for the displayed phase only. It is not a forecast of the solar wind polarity.</p>
+      <p>The gold dayside arrow is the modeled field projected perpendicular to the Sun&ndash;planet line. At Earth it points toward geomagnetic north; at Saturn it points roughly south. The green arrow's angle to the gold arrow is the angle compared here. It can exceed 90&deg; without reaching 180&deg;, since B<sub>Y</sub> can only point along one transverse axis.</p>
       <p>Magnetic N marks the field-outgoing end of the modeled dipole, not a surface dip pole. On Earth that end is near geographic south. The Arctic geomagnetic north direction is still the reference for the GSM clock angle. In a spin summary N shows a reference phase (Earth uses the displayed time); in Fixed phase it follows the slider. The field overlay traces published internal fields only, without solar-wind distortion or external currents.</p>
     </details>
     <div class="credits">

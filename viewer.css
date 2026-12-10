@@ -41,6 +41,7 @@ button[aria-pressed="true"] { background: #26483d; border-color: #74bf9e; }
 .spin { color: #5bbcff; }.mag { color: #ff739f; }.imf { color: #73eeb0; }
 .spiral { color: #a0b1bd; }
 .field { color: #f1b5ff; }
+.dayside { color: #ffcc72; }
 .scoring-controls { gap: 8px 22px; padding-bottom: 3px; }
 .polarity-options, .metric-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .metric-options button { min-height: 32px; }
@@ -81,7 +82,7 @@ footer a { color: #a0b9cd; }
   .planet-options { gap: 5px; }
   .planet-options button { padding-inline: 8px; }
   header, .controls, .jumps, .orbit-scale, footer { padding-inline: 12px; }
-  .readout { left: 12px; top: 12px; }
+  .readout { left: 12px; right: 12px; top: 12px; }
   #date { font-size: 17px; }
   .metric { font-size: 12px; }
   .legend { top: auto; bottom: 8px; right: 12px; left: 12px; display: grid; grid-template-columns: 1fr 1fr; font-size: 12px; }

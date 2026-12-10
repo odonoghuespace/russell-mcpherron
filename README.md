@@ -24,6 +24,9 @@ reverses between Away and Toward. Best case shows a single transverse
 B_Y arrow for whichever sign most opposes the displayed dayside field.
 The arrow tracks the displayed phase, even when the plot summarizes an
 entire spin. It is not a forecast of the incoming polarity.
+The gold Dayside field arrow shows the projected field used in that comparison;
+the angle in the green legend is measured to the gold arrow at the displayed
+phase. The pink N arrow is the field-outgoing dipole pole, not the dayside field.
 The geomagnetic axis comes from the
 WMM2025 centered dipole; Earth
 positions use JPL DE440s. The solar pole is the IAU J2000 direction. The overview
