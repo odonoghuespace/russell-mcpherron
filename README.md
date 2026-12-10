@@ -44,8 +44,11 @@ centered dipole moment, not the full off-centre, multipolar magnetic field.
 At each date, the selected metric is calculated for 360 equally spaced spin
 phases. Choose the mean across the full rotation, the maximum at any phase,
 or the highest mean of any continuous half-rotation (including windows
-that cross the phase origin). The spin range always covers the full
-rotation. The orbital geometry and transverse
+that cross the phase origin). Fixed phase instead uses the slider to compare
+the same Sun-relative spin phase throughout the orbit; 0° leans the dipole
+toward the Sun as far as possible. The pink arrow shows that direction
+instead of the full dipole sweep. The spin range always covers the full
+rotation, including in Fixed phase. The orbital geometry and transverse
 IMF stay fixed for the calculation. Away and Toward hold polarity fixed;
 Best case chooses the better polarity at each phase. This isolates the
 seasonal geometry, not actual solar-wind conditions or heating. The exporter is
