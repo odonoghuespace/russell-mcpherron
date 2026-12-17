@@ -72,3 +72,100 @@ window.drawOrientationTimeline = (canvas, data, scale = 1) => {
   ctx.fillText(readout, 12, height-8, width-24);
   return {left, right};
 };
+
+/* Local time x date map drawn above the timeline; its x axis matches the timeline's. */
+window.phaseContourLayout = (width, height) => ({ left: 39, right: width-14, top: 38, bottom: height-10 });
+window.drawPhaseContour = (canvas, data, scale = 1) => {
+  const { image, width, height, current, frames, localTime, active, title, note, legend } = data;
+  canvas.width = Math.round(width*scale);
+  canvas.height = Math.round(height*scale);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  const { left, right, top, bottom } = window.phaseContourLayout(width, height);
+  const y = hours => bottom - (bottom-top)*hours/24;
+  ctx.fillStyle = '#111923';
+  ctx.fillRect(0, 0, width, height);
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f0f3f9';
+  ctx.font = '600 13px system-ui';
+  ctx.fillText(title, 12, 15, width-52-(legend ? 125 : 0));
+  if (legend) {
+    // Colour key for the filled levels, left of the save button: low [bar] high.
+    ctx.font = '10px system-ui';
+    const highRight = width-48, barRight = highRight - ctx.measureText(legend.high).width - 5;
+    const barLeft = barRight-72, keyY = 15;
+    legend.colors.forEach((color, i) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(barLeft + 72*i/legend.colors.length, keyY-4, 72/legend.colors.length+.5, 8);
+    });
+    ctx.fillStyle = '#b1bfce';
+    ctx.textAlign = 'right';
+    ctx.fillText(legend.high, highRight, keyY);
+    ctx.fillText(legend.low, barLeft-5, keyY);
+    ctx.textAlign = 'left';
+  }
+  ctx.imageSmoothingEnabled = false;
+  if (image) ctx.drawImage(image, left, top, right-left, bottom-top);
+  ctx.strokeStyle = '#465467';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(left+.5, top+.5, right-left-1, bottom-top-1);
+  ctx.font = '11px system-ui';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#b1bfce';
+  for (const hours of [0, 6, 12, 18, 24]) {
+    ctx.fillText(String(hours).padStart(2, '0'), left-5, y(hours));
+  }
+  ctx.save();
+  ctx.translate(11, (top+bottom)/2);
+  ctx.rotate(-Math.PI/2);
+  ctx.textAlign = 'center';
+  ctx.font = '10px system-ui';
+  ctx.fillText('LT (h)', 0, 0);
+  ctx.restore();
+  const xx = left + (right-left)*current/Math.max(1, frames-1);
+  ctx.strokeStyle = 'rgba(240,243,249,.75)';
+  ctx.setLineDash([3, 4]);
+  ctx.beginPath();
+  ctx.moveTo(xx, top);
+  ctx.lineTo(xx, bottom);
+  ctx.stroke();
+  if (Number.isFinite(localTime)) {
+    const yy = y(localTime);
+    ctx.setLineDash(active ? [] : [5, 4]);
+    ctx.lineWidth = active ? 1.6 : 1;
+    ctx.strokeStyle = active ? '#ffffff' : 'rgba(255,255,255,.55)';
+    ctx.beginPath();
+    ctx.moveTo(left, yy);
+    ctx.lineTo(right, yy);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (active) {
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(xx, yy, 4, 0, 2*Math.PI);
+      ctx.fill();
+      ctx.strokeStyle = '#111923';
+      ctx.stroke();
+    }
+    const hhmm = String(Math.floor(localTime)).padStart(2, '0') + ':' +
+      String(Math.round((localTime % 1)*60) % 60).padStart(2, '0');
+    ctx.font = '600 11px system-ui';
+    const label = hhmm + ' LT';
+    const labelWidth = ctx.measureText(label).width + 8;
+    const labelX = right - labelWidth - 3;
+    const labelY = Math.min(bottom-9, Math.max(top+9, yy - 10));
+    ctx.fillStyle = 'rgba(17,25,35,.82)';
+    ctx.fillRect(labelX, labelY-8, labelWidth, 16);
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, labelX+4, labelY);
+  }
+  ctx.setLineDash([]);
+  if (note) {
+    ctx.font = '10px system-ui';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#b1bfce';
+    ctx.fillText(note, left, top-9, right-left);
+  }
+  return { left, right, top, bottom };
+};

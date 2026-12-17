@@ -515,10 +515,93 @@
           'Summary of 360 equally spaced spin phases with the orbit position and IMF held fixed.');
   }
   function rotationLabel() {
-    return rotationLabels[rotationMode] + (rotationMode === 'fixed' ? ' ' + spinPhase + '°' : '');
+    return rotationLabels[rotationMode] + (rotationMode === 'fixed' && dipoleTilt > 0
+      ? ' ' + spinPhase + '° (' + formatLocalTime(phaseLocalTime(spinPhase)) + ' LT)' : '');
+  }
+  // Spin phase 0° puts the reference magnetic pole toward the Sun (12 LT);
+  // the phase grows in the rotation direction, so a phase of 90° is 18 LT.
+  function phaseLocalTime(phase) {
+    return ((12 + phase/15) % 24 + 24) % 24;
+  }
+  function phaseFromLocalTime(hours) {
+    return ((Math.round((hours-12)*15) % phaseCount) + phaseCount) % phaseCount;
+  }
+  function formatLocalTime(hours) {
+    const minutes = Math.round(hours*60) % 1440;
+    return String(Math.floor(minutes/60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
   }
   const plotCanvas = $('orientationCanvas');
-  let plotBounds;
+  const phaseCanvas = $('phaseCanvas');
+  let plotBounds, phaseBounds, contourCache = null;
+  function contourLevels() {
+    // Filled bands with a darker contour at every second band edge.
+    if (scoreMode === 'angle') return { step: 5, line: 10, scale: 180, low: polarity === 0 ? 90 : 0 };
+    return { step: .05, line: .1, scale: 1, low: 0 };
+  }
+  function hexToRgb(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [n >> 16 & 255, n >> 8 & 255, n & 255];
+  }
+  function contourImage(width, height) {
+    const key = [selected, polarity, scoreMode, width, height].join('|');
+    if (contourCache?.key === key) return contourCache.canvas;
+    const { step, line, scale } = contourLevels();
+    const bands = Math.round(scale/step);
+    const bandColors = Array.from({length: bands}, (_, k) =>
+      hexToRgb(strokeColors[Math.round(360*(k+.5)*step/scale)] ?? '#68717c'));
+    const tilted = dipoleTilt > 0;
+    const band = new Int16Array(width*height), edge = new Int16Array(width*height);
+    for (let px = 0; px < width; px++) {
+      const projections = spinProjections[Math.round(px*last/Math.max(1, width-1))];
+      for (let py = 0; py < height; py++) {
+        const hours = 24*(1 - (py+.5)/height);
+        const projection = projections[tilted ? phaseFromLocalTime(hours) : 0];
+        const value = Number.isFinite(projection) ? metricFromCosine(clockCosine(projection)) : NaN;
+        const at = py*width + px;
+        band[at] = Number.isFinite(value) ? Math.min(bands-1, Math.floor(value/step + 1e-9)) : -1;
+        edge[at] = Number.isFinite(value) ? Math.min(Math.round(scale/line)-1, Math.floor(value/line + 1e-9)) : -1;
+      }
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    const pixels = context.createImageData(width, height);
+    for (let at = 0; at < band.length; at++) {
+      const px = at % width;
+      const rgb = band[at] < 0 ? [104, 113, 124] : bandColors[band[at]];
+      const contour = (px+1 < width && edge[at+1] !== edge[at]) ||
+        (at+width < band.length && edge[at+width] !== edge[at]);
+      const shade = contour ? .45 : 1;
+      pixels.data.set([rgb[0]*shade, rgb[1]*shade, rgb[2]*shade, 255], at*4);
+    }
+    context.putImageData(pixels, 0, 0);
+    contourCache = { key, canvas };
+    return canvas;
+  }
+  function paintContour(canvas, width, height, scale) {
+    const { left, right, top, bottom } = window.phaseContourLayout(width, height);
+    const image = contourImage(Math.max(1, Math.round((right-left)*scale)),
+      Math.max(1, Math.round((bottom-top)*scale)));
+    const { step, scale: full, low } = contourLevels();
+    const angle = scoreMode === 'angle';
+    const tilted = dipoleTilt > 0;
+    const fixed = rotationMode === 'fixed';
+    const colors = [];
+    for (let value = low; value < full - 1e-9; value += step) {
+      colors.push(strokeColors[Math.round(360*(value+step/2)/full)] ?? '#68717c');
+    }
+    return window.drawPhaseContour(canvas, {
+      image, width, height, current: frame, frames: last+1,
+      localTime: tilted ? phaseLocalTime(spinPhase) : NaN,
+      active: tilted && fixed,
+      title: (isEarth ? 'Geomagnetic N' : 'Magnetic pole') + ' local time × date',
+      note: !tilted ? 'Aligned dipole: no local-time dependence'
+        : fixed ? 'Scroll or drag to change local time; the timeline shows this LT'
+          : 'Scroll or drag to pick a local time (switches to Fixed phase)',
+      legend: { colors, low: angle ? low + '°' : String(low), high: angle ? '180°' : '1' },
+    }, scale);
+  }
   function paintTimeline(canvas, width, height, scale) {
     const angle = scoreMode === 'angle';
     const ticks = angle ? (polarity === 0 ? [90, 120, 150, 180] : [0, 60, 120, 180]) : [0, .25, .5, .75, 1];
@@ -536,9 +619,57 @@
   }
   function updateTimelinePlot() {
     if ($('orientationPlot').hidden) return;
-    plotBounds = paintTimeline(plotCanvas, plotCanvas.clientWidth, plotCanvas.clientHeight,
-      Math.min(devicePixelRatio, 2));
+    const scale = Math.min(devicePixelRatio, 2);
+    phaseBounds = paintContour(phaseCanvas, phaseCanvas.clientWidth, phaseCanvas.clientHeight, scale);
+    plotBounds = paintTimeline(plotCanvas, plotCanvas.clientWidth, plotCanvas.clientHeight, scale);
   }
+  // Scrolling the map moves the local-time line, which selects Fixed phase so
+  // the timeline below and the planet in the scene follow it.
+  function setLocalTimePhase(phase) {
+    if (dipoleTilt === 0) return;
+    if (rotating) stopRotation();
+    if (rotationMode !== 'fixed') setRotationMode('fixed');
+    showSpinPhase(((Math.round(phase) % phaseCount) + phaseCount) % phaseCount);
+    setOrbitAnnotations(false);
+  }
+  let wheelRemainder = 0;
+  phaseCanvas.addEventListener('wheel', event => {
+    if (dipoleTilt === 0) return;
+    event.preventDefault();
+    wheelRemainder += event.deltaY * (event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? 300 : 1);
+    const notches = Math.trunc(wheelRemainder/100);
+    if (!notches) return;
+    wheelRemainder -= notches*100;
+    // Up raises the line (later local time): 3° = 12 min per notch, Shift 1 h.
+    setLocalTimePhase(spinPhase - notches*(event.shiftKey ? 15 : 3));
+  }, { passive: false });
+  function pickFromContour(event) {
+    if (!phaseBounds) return;
+    const { left, right, top, bottom } = phaseBounds;
+    const fx = THREE.MathUtils.clamp((event.offsetX-left)/(right-left), 0, 1);
+    const fy = THREE.MathUtils.clamp((bottom-event.offsetY)/(bottom-top), 0, 1);
+    seek(Math.round(fx*last));
+    setLocalTimePhase(phaseFromLocalTime(24*fy));
+  }
+  let contourDrag = false;
+  phaseCanvas.addEventListener('pointerdown', event => {
+    contourDrag = true;
+    phaseCanvas.setPointerCapture(event.pointerId);
+    pickFromContour(event);
+  });
+  phaseCanvas.addEventListener('pointermove', event => { if (contourDrag) pickFromContour(event); });
+  for (const type of ['pointerup', 'pointercancel']) {
+    phaseCanvas.addEventListener(type, () => { contourDrag = false; });
+  }
+  phaseCanvas.addEventListener('keydown', event => {
+    const step = event.shiftKey ? 15 : 3;
+    if (event.key === 'ArrowUp') setLocalTimePhase(spinPhase + step);
+    else if (event.key === 'ArrowDown') setLocalTimePhase(spinPhase - step);
+    else if (event.key === 'ArrowRight') seek(frame + 1);
+    else if (event.key === 'ArrowLeft') seek(frame - 1);
+    else return;
+    event.preventDefault();
+  });
   $('plotToggle').addEventListener('change', () => {
     $('orientationPlot').hidden = !$('plotToggle').checked;
     dirty = true;
@@ -549,8 +680,15 @@
     seek(Math.round(fraction*last));
   });
   $('savePlot').addEventListener('click', () => {
+    const map = document.createElement('canvas'), line = document.createElement('canvas');
+    paintContour(map, 640, 230, 2);
+    paintTimeline(line, 640, 270, 2);
     const output = document.createElement('canvas');
-    paintTimeline(output, 640, 270, 2);
+    output.width = map.width;
+    output.height = map.height + line.height;
+    const context = output.getContext('2d');
+    context.drawImage(map, 0, 0);
+    context.drawImage(line, 0, map.height);
     const a = document.createElement('a');
     a.download = selected + '-orientation-' + ep.days[frame] + '.png';
     a.href = output.toDataURL('image/png');
@@ -928,21 +1066,22 @@
     });
   }
   const rotationModes = Object.keys(rotationLabels);
+  function setRotationMode(mode) {
+    if (rotationMode === mode) return;
+    if (rotating) stopRotation();
+    rotationMode = mode;
+    for (const option of rotationModes) $('spin-' + option).setAttribute('aria-pressed', String(option === mode));
+    updateDipoleDisplay();
+    setOrbitAnnotations(false);
+    dirty = true;
+  }
   for (const mode of rotationModes) {
-    $('spin-' + mode).addEventListener('click', () => {
-      if (rotationMode === mode) return;
-      if (rotating) stopRotation();
-      rotationMode = mode;
-      for (const option of rotationModes) $('spin-' + option).setAttribute('aria-pressed', String(option === mode));
-      updateDipoleDisplay();
-      setOrbitAnnotations(false);
-      dirty = true;
-    });
+    $('spin-' + mode).addEventListener('click', () => setRotationMode(mode));
   }
   function showSpinPhase(value) {
     spinPhase = value;
     $('spinPhase').value = spinPhase;
-    $('phaseValue').textContent = spinPhase + '°';
+    $('phaseValue').textContent = spinPhase + '° · ' + formatLocalTime(phaseLocalTime(spinPhase)) + ' LT';
     $('spinPhase').setAttribute('aria-valuetext', spinPhase + ' degrees');
     dirty = true;
   }
@@ -980,7 +1119,7 @@
     $('phaseControl').hidden = !fixed;
     $('spinPhase').disabled = !tilted;
     $('rotate').disabled = !tilted;
-    $('phaseValue').textContent = tilted ? spinPhase + '°' : 'Aligned';
+    $('phaseValue').textContent = tilted ? spinPhase + '° · ' + formatLocalTime(phaseLocalTime(spinPhase)) + ' LT' : 'Aligned';
     dipoleSweep.visible = tilted && !fixed;
     $('magLabel').textContent = 'Magnetic N (field out)';
     $('magLabel').title = isEarth ? 'Field-outgoing dipole pole near geographic south; opposite geomagnetic north (GSM).' :

@@ -104,8 +104,14 @@ and [published giant-planet coefficients](https://github.com/mattkjames7/libinte
 
 **Timeline plot** displays the metric used for orbit colours over the full
 displayed date range. The dot follows the current date; click the trace to
-jump in time. The download control exports the plot and current marker to a
-1280 × 540 PNG.
+jump in time. Above it, a local time × date map shows the same metric for
+every spin phase. Its y axis is the local time of the reference magnetic pole
+(geomagnetic north at Earth): spin phase 0° is 12 LT, and 90° is 18 LT. Filled
+bands are 0.05 (5° for clock angle) wide, with darker lines every 0.1 (10°).
+Scroll, drag or use the arrow keys on the map to move its local-time line.
+This selects Fixed phase, so the timeline below and the planet in the scene
+follow the chosen local time. Saturn's aligned dipole gives no local-time
+dependence. The download control exports both panels to a 1280 × 1000 PNG.
 
 The orientation control changes the orbit colours, scale, and peak/trough jumps
 without changing the clock angles or field arrows. Clock angle uses 90° to
