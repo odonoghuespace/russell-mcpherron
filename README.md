@@ -112,6 +112,9 @@ Scroll, drag or use the arrow keys on the map to move its local-time line.
 This selects Fixed phase, so the timeline below and the planet in the scene
 follow the chosen local time. Saturn's aligned dipole gives no local-time
 dependence. The download control exports both panels to a 1280 × 1000 PNG.
+The spreadsheet button on the timeline saves its curve as CSV, one row per
+frame (Earth rows give the start of the 3-hour UTC bin), using the current
+metric, rotation mode and polarity.
 
 The orientation control changes the orbit colours, scale, and peak/trough jumps
 without changing the clock angles or field arrows. Clock angle uses 90° to

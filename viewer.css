@@ -24,6 +24,8 @@ button[aria-pressed="true"] { background: #26483d; border-color: #74bf9e; }
 #phaseCanvas:focus-visible { outline: 2px solid #5bbcff; outline-offset: -2px; }
 #savePlot { position: absolute; top: 6px; right: 6px; width: 32px; height: 30px; }
 #savePlot svg { width: 15px; height: 15px; }
+#saveCsv { position: absolute; top: 197px; right: 6px; width: 32px; height: 30px; }
+#saveCsv svg { width: 15px; height: 15px; }
 .readout, .legend, #status { position: absolute; z-index: 1; }
 .readout { top: 20px; left: max(20px, calc((100% - 1250px) / 2)); display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
 #date { font-size: 21px; font-weight: 650; }

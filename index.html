@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Russell–McPherron Effect</title>
-  <link rel="stylesheet" href="viewer.css?v=20">
+  <link rel="stylesheet" href="viewer.css?v=21">
   <script defer src="vendor/lucide.min.js"></script>
   <script defer src="ephemeris.js?v=11"></script>
   <script defer src="jupiter-ephemeris.js?v=1"></script>
   <script defer src="saturn-ephemeris.js?v=11"></script>
   <script defer src="ice-giant-ephemeris.js?v=2"></script>
   <script defer src="timeline-plot.js?v=2"></script>
-  <script defer src="viewer.js?v=27"></script>
+  <script defer src="viewer.js?v=28"></script>
 </head>
 <body>
   <header>
@@ -69,6 +69,7 @@
       <canvas id="phaseCanvas" tabindex="0" role="img" aria-label="Orientation metric by magnetic-pole local time and date. Scroll or use the up and down arrow keys to change local time." title="Scroll, drag or use the arrow keys to choose a local time"></canvas>
       <canvas id="orientationCanvas" role="img" aria-label="Orientation metric across the full orbit" title="Click the plot to jump to a date"></canvas>
       <button id="savePlot" type="button" class="icon" aria-label="Save plot as PNG" title="Save plot as PNG"><i data-lucide="download" aria-hidden="true"></i></button>
+      <button id="saveCsv" type="button" class="icon" aria-label="Save timeline data as CSV" title="Save timeline data as CSV"><i data-lucide="file-spreadsheet" aria-hidden="true"></i></button>
     </aside>
     </div>
     <div id="orbitScale" class="orbit-scale" hidden>

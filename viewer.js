@@ -694,6 +694,27 @@
     a.href = output.toDataURL('image/png');
     a.click();
   });
+  // The bottom plot's series as CSV: one row per frame, in the current settings.
+  $('saveCsv').addEventListener('click', () => {
+    const angle = scoreMode === 'angle';
+    const column = angle ? 'clock_angle_deg' : scoreMode === 'original' ? 'opposing_fraction' : 'orientation_factor';
+    const lines = [
+      '# ' + planets[selected].name + ' - ' + orientationLabel,
+      '# ' + rotationLabel() + ' - ' + (polarity === 0 ? 'Best case' : polarity > 0 ? 'Away' : 'Toward'),
+      'frame,' + (isEarth ? 'utc_bin_start' : 'date') + ',' + column,
+    ];
+    orientationSeries.forEach((value, index) => {
+      const day = ep.days[index];
+      const time = isEarth ? day + 'T' + String(ep.utc_slots[index]*3).padStart(2, '0') + ':00Z' : day;
+      lines.push(index + ',' + time + ',' + (Number.isFinite(value) ? (angle ? value.toFixed(3) : value.toFixed(6)) : ''));
+    });
+    const a = document.createElement('a');
+    a.download = selected + '-timeline-' + scoreMode + (rotationMode === 'fixed' && dipoleTilt > 0
+      ? '-' + formatLocalTime(phaseLocalTime(spinPhase)).replace(':', '') + 'LT' : '-' + rotationMode) + '.csv';
+    a.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/csv' }));
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
   function drawOrbitGuide(width, height) {
     ink.clearRect(0, 0, width, height);
     const directions = new Map(), projected = new THREE.Vector3();
