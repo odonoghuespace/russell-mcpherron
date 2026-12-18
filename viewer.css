@@ -5,6 +5,8 @@ body { margin: 0; }
 header, .controls, .jumps, .orbit-scale, footer { padding-inline: max(20px, calc((100% - 1250px) / 2)); }
 header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-block: 15px; }
 h1 { margin: 0; font-size: 26px; font-weight: 650; }
+.more-anim { display: inline-block; margin: 0 0 7px; color: #9aa8b6; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; text-decoration: none; }
+.more-anim:hover, .more-anim:focus-visible { color: #fff; text-decoration: underline; }
 .eyebrow { margin: 0 0 5px; color: #86c9ae; font-size: 11px; font-weight: 750; }
 button, select { font: inherit; color: inherit; border: 1px solid #464e60; background: #202631; border-radius: 6px; padding: 8px 12px; }
 button { cursor: pointer; }
